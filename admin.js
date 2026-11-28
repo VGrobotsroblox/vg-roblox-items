@@ -227,7 +227,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     const rawUrl = String(body?.url || "").trim();
     if (!event || !name || !place || !endDate || !rawUrl) return { error: "Tous les champs sont obligatoires." };
     if (event.length > 100 || name.length > 120 || place.length > 500) return { error: "Un champ dépasse la longueur autorisée." };
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate + "T00:00:00Z"))) return { error: "La date doit être au format AAAA-MM-JJ." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate + "T00:00:00Z")) || new Date(endDate + "T00:00:00Z").toISOString().slice(0, 10) !== endDate) return { error: "La date doit être une vraie date au format AAAA-MM-JJ." };
     let parsed;
     try { parsed = new URL(rawUrl); } catch (_) { return { error: "Lien invalide." }; }
     if (parsed.protocol !== "https:" || !["roblox.com", "www.roblox.com"].includes(parsed.hostname)) return { error: "Le lien doit être une adresse officielle https://www.roblox.com." };
