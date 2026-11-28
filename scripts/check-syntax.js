@@ -51,6 +51,9 @@ assert(html.includes("Gestion du site"), "Catégorie Gestion du site absente");
 assert(server.includes('require("./admin")'), "Le backend admin n'est pas branché au serveur");
 assert(server.includes('app.use(express.json({ limit: "10kb" }))'), "Limite du corps JSON absente");
 assert(publicPage.includes('fetch("/api/game-codes")'), "La liste publique des codes n'utilise pas le référentiel admin");
+assert(!admin.includes('app.post("/api/reports"'), "Une route admin masque les signalements du site public");
+assert(server.includes("const { eventId, reportId, objectName, source, reason }"), "Le serveur ne prend pas en charge les signalements d’objets");
+assert(admin.includes("revokedSessions.add(token)"), "La déconnexion ne révoque pas la session");
 console.log("Contrôles des routes, rôles, codes et branchement serveur : OK");
 
 const slash = String.fromCharCode(92);
