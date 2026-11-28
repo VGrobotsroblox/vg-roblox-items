@@ -58,5 +58,30 @@ app.get("/api/items", async (_req, res) => {
   try { await fetchItems(); res.json({ ...cache, error: null, retryInSeconds: 0 }); }
   catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
 });
+const eventRewards = [
+  { id:"great-build-brickle-pebble", event:"The Great Build", name:"Brickle & Pebble", place:"Dans le hub The Great Build : placer 5 blocs sur la tour.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-patchbrick-cap", event:"The Great Build", name:"Patchbrick Cap", place:"Récompense de palier de la tour (1 million de blocs) ; condition personnelle à confirmer dans le jeu.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-snowcapped-brick-tails", event:"The Great Build", name:"Snowcapped Brick Tails", place:"Palier de 5 millions de blocs ; placer au moins 5 blocs sur la tour.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-terracotta-skyserpent", event:"The Great Build", name:"Terracotta Skyserpent", place:"Palier de 10 millions de blocs ; placer au moins 5 blocs sur la tour.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-ascendant-bloom", event:"The Great Build", name:"The Ascendant Bloom", place:"Palier de 20 millions de blocs ; condition personnelle à confirmer dans le jeu.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-skybound-monarch", event:"The Great Build", name:"Skybound Monarch", place:"Terminer l’obby dans le hub de l’événement.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-cloudtop-tower", event:"The Great Build", name:"Cloudtop Tower", place:"Trouver les 10 trophées dans le hub de l’événement.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-cloudbreaker-horns", event:"The Great Build", name:"Cloudbreaker Horns", place:"Réussir le contre-la-montre dans le hub de l’événement.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-golden-brick-circlet", event:"The Great Build", name:"Golden Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un créateur Video Star participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" },
+  { id:"great-build-sapphire-brick-circlet", event:"The Great Build", name:"Sapphire Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un administrateur Roblox participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/search/experiences?keyword=The%20Great%20Build" }
+];
+const eventReports = [];
+app.get("/api/events", (_req, res) => res.json({ events:eventRewards, reports:eventReports.length }));
+app.post("/api/reports", express.json({ limit:"4kb" }), (req, res) => {
+  const { eventId, reason } = req.body || {};
+  const event = eventRewards.find(x => x.id === eventId);
+  if (!event) return res.status(404).json({ error:"Objet introuvable." });
+  const allowed = ["Objet introuvable","Mauvais lieu d’obtention","Récompense déjà indisponible","Information incorrecte","Autre"];
+  if (!allowed.includes(reason)) return res.status(400).json({ error:"Motif de signalement invalide." });
+  const report = { eventId, eventName:event.name, reason, createdAt:new Date().toISOString() };
+  eventReports.push(report);
+  console.log("[SIGNALEMENT OBJET]", JSON.stringify(report));
+  res.status(201).json({ ok:true, status:"Signalé — vérification nécessaire" });
+});
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(PORT, () => console.log("VG ROBLOX ITEMS sur le port " + PORT));
