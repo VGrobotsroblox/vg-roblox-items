@@ -7,6 +7,32 @@ const PORT = process.env.PORT || 3000;
 const API = "https://catalog.roblox.com/v1/search/items/details";
 app.use(express.static(path.join(__dirname, "public")));
 let cache = { items: [], updatedAt: 0 };
+const manualCatalogItems = new Map();
+const catalogEdits = new Map();
+const deletedCatalogIds = new Set();
+function getPublicCatalogItems() {
+  const official = cache.items
+    .filter(item => !deletedCatalogIds.has(String(item.id)))
+    .map(item => ({ ...item, ...(catalogEdits.get(String(item.id)) || {}) }));
+  const officialIds = new Set(official.map(item => String(item.id)));
+  return [...official, ...Array.from(manualCatalogItems.values()).filter(item => !officialIds.has(String(item.id)))];
+}
+const catalogManager = {
+  getItems: getPublicCatalogItems,
+  add(item) { manualCatalogItems.set(String(item.id), item); },
+  update(id, changes) {
+    const key = String(id);
+    if (manualCatalogItems.has(key)) manualCatalogItems.set(key, { ...manualCatalogItems.get(key), ...changes });
+    else catalogEdits.set(key, { ...(catalogEdits.get(key) || {}), ...changes });
+  },
+  remove(id) {
+    const key = String(id);
+    if (manualCatalogItems.has(key)) manualCatalogItems.delete(key);
+    else { deletedCatalogIds.add(key); catalogEdits.delete(key); }
+  },
+  isManual(id) { return manualCatalogItems.has(String(id)); },
+  exists(id) { return getPublicCatalogItems().some(item => String(item.id) === String(id)); }
+};
 let lastAttempt = 0;
 let lastError = null;
 const CACHE_TTL = 60 * 60 * 1000;
@@ -75,11 +101,11 @@ function getCatalogStatus() {
 }
 app.get("/api/items", async (_req, res) => {
   const now = Date.now();
-  if (lastError && now - lastAttempt < ERROR_COOLDOWN) return res.json({ ...cache, error: lastError, retryInSeconds: Math.ceil((ERROR_COOLDOWN - (now - lastAttempt)) / 1000) });
-  if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) return res.json({ ...cache, error: null });
+  if (lastError && now - lastAttempt < ERROR_COOLDOWN) return res.json({ ...cache, items: getPublicCatalogItems(), error: lastError, retryInSeconds: Math.ceil((ERROR_COOLDOWN - (now - lastAttempt)) / 1000) });
+  if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) return res.json({ ...cache, items: getPublicCatalogItems(), error: null });
   lastAttempt = now;
-  try { await refreshItemsSingleFlight(); res.json({ ...cache, error: null, retryInSeconds: 0 }); }
-  catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
+  try { await refreshItemsSingleFlight(); res.json({ ...cache, items: getPublicCatalogItems(), error: null, retryInSeconds: 0 }); }
+  catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, items: getPublicCatalogItems(), error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
 });
 
 
@@ -96,7 +122,7 @@ const eventRewards = [
   { id:"great-build-sapphire-brick-circlet", event:"The Great Build", name:"Sapphire Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un administrateur Roblox participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/games/98487757108234/The-Great-Build" }
 ];
 const eventReports = [];
-require("./admin")(app, eventRewards, eventReports, { refreshCatalog: refreshItemsManually, getCatalogStatus, getCatalogItems: () => cache.items });
+require("./admin")(app, eventRewards, eventReports, { refreshCatalog: refreshItemsManually, getCatalogStatus, getCatalogItems: getPublicCatalogItems, catalogManager });
 app.get("/api/events", (_req, res) => res.json({ events:eventRewards, reports:eventReports.length }));
 app.post("/api/reports", express.json({ limit:"4kb" }), (req, res) => {
   const { eventId, reportId, objectName, source, reason } = req.body || {};

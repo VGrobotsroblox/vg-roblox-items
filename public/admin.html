@@ -193,6 +193,67 @@ async function renderManagedRecords(host,kind){
  form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());if(statusSelect)payload.status=statusSelect.value;try{await api(currentAction==="Ajouter"?endpoint:endpoint+"/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(e){error(e.message);save.disabled=false}});
  panel.append(form);host.append(panel);
 }
+async function renderCatalogManager(host,category,items){
+ const actions=node("div","actions");
+ const choices=[["Liste","Liste"],["Ajouter","Ajouter"],["Modifier","Modifier"],["Supprimer","Supprimer"]];
+ choices.forEach(([value,label])=>{const b=node("button",currentAction===value?"active":"",label);b.addEventListener("click",()=>{currentAction=value;renderCategory()});actions.append(b)});
+ host.append(actions);
+ if(currentAction==="Liste"){
+  if(!items.length){host.append(node("div","entry","Aucun objet dans cette catégorie pour le moment."));return}
+  items.forEach(x=>{
+   const e=node("article","entry");e.append(node("div","entry-title",x.name||"Objet sans nom"));
+   const price=x.free||x.price===0?"Gratuit":(x.price==null?"Prix non indiqué":x.price+" Robux");
+   e.append(node("div","entry-meta","ID : "+x.id+" · "+price+" · Créateur : "+(x.creator||"Non indiqué")+(x.deadline?" · Offre limitée":"")+(x.manuallyManaged?" · Ajout manuel":"")));
+   if(currentRole==="creator"){
+    e.append(node("span","pill "+(x.adminHidden?"no":"ok"),x.adminHidden?"Masqué dans l’administration":"Visible dans l’administration"));
+    if(x.adminNote)e.append(node("div","entry-meta","Note admin : "+x.adminNote));
+    const noteInput=node("input");noteInput.value=x.adminNote||"";noteInput.maxLength=300;noteInput.placeholder="Note interne (facultative)";
+    const saveNote=node("button","","Enregistrer la note");
+    saveNote.addEventListener("click",async()=>{saveNote.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({note:noteInput.value})});await renderCategory()}catch(err){error(err.message);saveNote.disabled=false}});
+    e.append(noteInput,saveNote);
+   }
+   const link=node("a","","Voir sur Roblox ↗");link.href=x.url||("https://www.roblox.com/catalog/"+x.id);link.target="_blank";link.rel="noopener";e.append(link);
+   if(currentRole==="creator"){
+    const toggle=node("button",x.adminHidden?"success":"danger",x.adminHidden?"Réafficher dans l’administration":"Masquer dans l’administration");
+    toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({hidden:!x.adminHidden})});await renderCategory()}catch(err){error(err.message);toggle.disabled=false}});
+    e.append(toggle);
+   }
+   host.append(e);
+  });
+  return;
+ }
+ const panel=node("section","entry");
+ panel.append(node("div","entry-title",currentAction+" un objet "+(category==="free"?"gratuit":"payant")));
+ let selected=items[0]||null;
+ let select=null;
+ if(currentAction!=="Ajouter"){
+  if(!items.length){panel.append(node("p","muted","Aucun objet à gérer dans cette catégorie."));host.append(panel);return}
+  const label=node("label","","Choisir un objet");
+  select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";select.style.background="#0b1526";select.style.color="white";select.style.border="1px solid var(--line)";
+  items.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=(item.name||"Objet sans nom")+" — ID "+item.id;select.append(option)});
+  select.addEventListener("change",()=>{selected=items.find(item=>String(item.id)===select.value)||null;if(currentAction==="Modifier"&&selected){name.value=selected.name||"";price.value=String(selected.price??0)}});
+  panel.append(label,select);
+ }
+ if(currentAction==="Supprimer"){
+  const warning=node("p","muted","La suppression retire cet objet du catalogue public. Cette action est conservée en mémoire et pourra être perdue lors d’un redémarrage du serveur.");
+  const remove=node("button","danger","Confirmer la suppression");
+  remove.addEventListener("click",async()=>{if(!selected)return;remove.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(selected.id),{method:"DELETE"});currentAction="Liste";await renderCategory()}catch(err){error(err.message);remove.disabled=false}});
+  panel.append(warning,remove);host.append(panel);return;
+ }
+ const form=document.createElement("form");form.className="form-grid";
+ const idLabel=node("label","","Identifiant Roblox");
+ const id=node("input");id.type="text";id.inputMode="numeric";id.pattern="[0-9]+";id.required=true;id.placeholder="Ex. 123456789";id.maxLength=20;
+ if(currentAction==="Modifier"){id.value=String(selected.id);id.disabled=true}
+ const nameLabel=node("label","","Nom de l’objet");
+ const name=node("input");name.required=true;name.maxLength=120;name.minLength=2;name.placeholder="Nom affiché sur le site";
+ const priceLabel=node("label","",category==="free"?"Prix (0 Robux)":"Prix en Robux");
+ const price=node("input");price.type="number";price.required=true;price.min=category==="free"?"0":"1";price.max="10000000";price.step="1";price.value=category==="free"?"0":"1";price.disabled=category==="free";
+ if(currentAction==="Modifier"&&selected){name.value=selected.name||"";price.value=String(selected.price??0)}
+ form.append(idLabel,id,nameLabel,name,priceLabel,price);
+ const save=node("button","success",currentAction==="Ajouter"?"Ajouter l’objet":"Enregistrer les modifications");save.type="submit";form.append(save);
+ form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;const payload={id:id.value.trim(),name:name.value.trim(),price:Number(price.value),category};try{await api(currentAction==="Ajouter"?"/api/admin/catalog":"/api/admin/catalog/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(err){error(err.message);save.disabled=false}});
+ panel.append(form);host.append(panel);
+}
 async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
  host.append(node("div","muted","Attention : les ajouts, modifications, notes, masquages et tâches sont actuellement conservés en mémoire. Ils peuvent être réinitialisés lors d’un redémarrage du serveur."));
  if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
@@ -207,28 +268,7 @@ async function renderCategory(){error("");const host=$("categoryBody");host.repl
    const d=await api("/api/admin/catalog");
    const items=(d.items||[]).filter(x=>c.id==="free"?(x.free||x.price===0):(!x.free&&x.price!==0));
    host.append(node("div","muted",items.length+" objet(s) affiché(s) · dernière mise à jour : "+(d.updatedAt?new Date(d.updatedAt).toLocaleString("fr-FR"):"aucune")+(d.error?" · "+d.error:"")));
-   if(!items.length)host.append(node("div","entry","Aucun objet dans cette catégorie pour le moment."));
-   items.forEach(x=>{
-    const e=node("article","entry");
-    e.append(node("div","entry-title",x.name||"Objet sans nom"));
-    const price=x.free||x.price===0?"Gratuit":(x.price==null?"Prix non indiqué":x.price+" Robux");
-    e.append(node("div","entry-meta","ID : "+x.id+" · "+price+" · Créateur : "+(x.creator||"Non indiqué")+(x.deadline?" · Offre limitée":"")));
-    if(currentRole==="creator"){
-     e.append(node("span","pill "+(x.adminHidden?"no":"ok"),x.adminHidden?"Masqué dans l’administration":"Visible dans l’administration"));
-     if(x.adminNote)e.append(node("div","entry-meta","Note admin : "+x.adminNote));
-     const noteInput=node("input");noteInput.value=x.adminNote||"";noteInput.maxLength=300;noteInput.placeholder="Note interne (facultative)";
-     const saveNote=node("button","","Enregistrer la note");
-     saveNote.addEventListener("click",async()=>{saveNote.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({note:noteInput.value})});await renderCategory()}catch(err){error(err.message);saveNote.disabled=false}});
-     e.append(noteInput,saveNote);
-    }
-    const link=node("a","","Voir sur Roblox ↗");link.href=x.url||("https://www.roblox.com/catalog/"+x.id);link.target="_blank";link.rel="noopener";e.append(link);
-    if(currentRole==="creator"){
-     const toggle=node("button",x.adminHidden?"success":"danger",x.adminHidden?"Réafficher dans l’administration":"Masquer dans l’administration");
-     toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({hidden:!x.adminHidden})});await renderCategory()}catch(err){error(err.message);toggle.disabled=false}});
-     e.append(toggle);
-    }
-    host.append(e);
-   });
+   await renderCatalogManager(host,c.id,items);
   }catch(e){error(e.message)}
  }
 }

@@ -38,6 +38,9 @@ const requiredRoutes = [
   'app.delete("/api/admin/game-codes/:id"',
   'app.patch("/api/admin/tasks/:id"',
   'app.post("/api/admin/site-audit"',
+  'app.post("/api/admin/catalog"',
+  'app.put("/api/admin/catalog/:id"',
+  'app.delete("/api/admin/catalog/:id"',
   'app.get("/api/game-codes"'
 ];
 for (const route of requiredRoutes) assert(admin.includes(route), "Route absente : " + route);
@@ -47,6 +50,10 @@ assert(admin.includes('app.patch("/api/admin/catalog/:id", auth, creatorOnly'), 
 assert(admin.includes("crypto.timingSafeEqual"), "Comparaison sécurisée des identifiants absente");
 assert((admin.match(/id:"(?:island|mansion)-/g) || []).length === 16, "Le référentiel initial doit contenir 16 codes de jeux");
 assert(html.includes("renderManagedRecords"), "Gestion des jeux et codes absente de l'interface admin");
+assert(html.includes("renderCatalogManager"), "Gestion des objets gratuits et payants absente de l'interface admin");
+assert(["Liste","Ajouter","Modifier","Supprimer"].every(action => html.includes('["' + action + '","' + action + '"]')), "Boutons CRUD du catalogue incomplets");
+assert(server.includes("getPublicCatalogItems()"), "Les objets gérés ne sont pas inclus dans le catalogue public");
+
 assert(html.includes("Gestion du site"), "Catégorie Gestion du site absente");
 assert(server.includes('require("./admin")'), "Le backend admin n'est pas branché au serveur");
 assert(server.includes('app.use(express.json({ limit: "10kb" }))'), "Limite du corps JSON absente");
