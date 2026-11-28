@@ -7,6 +7,8 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   const getCatalogItems = options.getCatalogItems;
   const reports = eventReports;
   const tasks = [];
+  const managedGames = [];
+  const managedCodes = [];
   // Surcharges d’affichage réservées à l’administration ; elles ne modifient pas le catalogue public Roblox.
   const catalogOverrides = new Map();
   for (const item of eventRewards) {
@@ -268,6 +270,75 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     res.json({ ok: true, task });
   });
 
+
+  function validateManagedGame(body) {
+    const name = String(body?.name || "").trim();
+    const description = String(body?.description || "").trim();
+    const rawUrl = String(body?.url || "").trim();
+    if (!name || !rawUrl) return { error: "Le nom du jeu et son lien sont obligatoires." };
+    if (name.length > 120 || description.length > 500) return { error: "Un champ dépasse la longueur autorisée." };
+    let url;
+    try { url = new URL(rawUrl); } catch (_) { return { error: "Lien du jeu invalide." }; }
+    if (url.protocol !== "https:" || !["roblox.com", "www.roblox.com"].includes(url.hostname) || !url.pathname.startsWith("/games/")) {
+      return { error: "Le lien doit être une page de jeu officielle Roblox (/games/...). " };
+    }
+    return { value: { name, description, url: url.toString() } };
+  }
+  app.get("/api/admin/games", auth, (_req, res) => res.json({ games: managedGames }));
+  app.post("/api/admin/games", auth, (req, res) => {
+    const checked = validateManagedGame(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    const game = { id: crypto.randomUUID(), ...checked.value, createdAt: new Date().toISOString() };
+    managedGames.unshift(game);
+    res.status(201).json({ ok: true, game });
+  });
+  app.put("/api/admin/games/:id", auth, (req, res) => {
+    const game = managedGames.find(entry => entry.id === req.params.id);
+    if (!game) return res.status(404).json({ error: "Jeu introuvable." });
+    const checked = validateManagedGame(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    Object.assign(game, checked.value, { updatedAt: new Date().toISOString() });
+    res.json({ ok: true, game });
+  });
+  app.delete("/api/admin/games/:id", auth, (req, res) => {
+    const index = managedGames.findIndex(entry => entry.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: "Jeu introuvable." });
+    managedGames.splice(index, 1);
+    res.json({ ok: true });
+  });
+
+  function validateManagedCode(body) {
+    const game = String(body?.game || "").trim();
+    const code = String(body?.code || "").trim();
+    const reward = String(body?.reward || "").trim();
+    const status = String(body?.status || "À vérifier");
+    if (!game || !code || !reward) return { error: "Le jeu, le code et la récompense sont obligatoires." };
+    if (game.length > 120 || code.length > 100 || reward.length > 180) return { error: "Un champ dépasse la longueur autorisée." };
+    if (!["Répertorié actif", "À vérifier", "Expiré"].includes(status)) return { error: "Statut de code invalide." };
+    return { value: { game, code, reward, status } };
+  }
+  app.get("/api/admin/game-codes", auth, (_req, res) => res.json({ codes: managedCodes }));
+  app.post("/api/admin/game-codes", auth, (req, res) => {
+    const checked = validateManagedCode(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    const entry = { id: crypto.randomUUID(), ...checked.value, createdAt: new Date().toISOString() };
+    managedCodes.unshift(entry);
+    res.status(201).json({ ok: true, code: entry });
+  });
+  app.put("/api/admin/game-codes/:id", auth, (req, res) => {
+    const entry = managedCodes.find(item => item.id === req.params.id);
+    if (!entry) return res.status(404).json({ error: "Code introuvable." });
+    const checked = validateManagedCode(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    Object.assign(entry, checked.value, { updatedAt: new Date().toISOString() });
+    res.json({ ok: true, code: entry });
+  });
+  app.delete("/api/admin/game-codes/:id", auth, (req, res) => {
+    const index = managedCodes.findIndex(entry => entry.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: "Code introuvable." });
+    managedCodes.splice(index, 1);
+    res.json({ ok: true });
+  });
 
   app.get("/api/admin/dashboard", auth, (_req, res) => {
     res.json({
