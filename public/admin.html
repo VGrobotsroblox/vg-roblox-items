@@ -33,10 +33,47 @@ function openCategory(id){if(id==="site"&&currentRole!=="creator")return;current
 function actionBar(host){const bar=node("div","actions");["Liste","Ajouter","Modifier","Retirer"].forEach(a=>{const b=node("button",currentAction===a?"active":"",a);b.addEventListener("click",()=>{currentAction=a;renderCategory()});bar.append(b)});host.append(bar)}
 async function dashboardData(){return api("/api/admin/dashboard")}
 function renderEntries(host,items,kind){if(!items.length){host.append(node("div","muted","Aucun élément pour le moment."));return}items.forEach(x=>{const e=node("article","entry");e.append(node("div","entry-title",x.name||x.eventName||"Sans nom"));e.append(node("div","entry-meta",kind==="event"?(x.event+" · "+x.place):("Motif : "+x.reason+" · "+new Date(x.createdAt).toLocaleString("fr-FR"))));if(kind==="event"){const row=node("div","row");const label=node("label","check");const cb=node("input");cb.type="checkbox";cb.checked=!!x.verified;cb.addEventListener("change",async()=>{cb.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({verified:cb.checked})});renderCategory()}catch(err){cb.checked=!cb.checked;error(err.message)}finally{cb.disabled=false}});label.append(cb,document.createTextNode("Vérifié"));row.append(label,node("span","pill "+(x.verified?"ok":""),x.verified?"Vérifié":"À vérifier"));const a=node("a","","Ouvrir ↗");a.href=x.url;a.target="_blank";a.rel="noopener";row.append(a);e.append(row)}else{e.append(node("span","pill "+(x.status==="accepted"?"ok":x.status==="rejected"?"no":""),x.status==="accepted"?"Accepté":x.status==="rejected"?"Refusé":"En attente"));if(x.status==="pending"){const row=node("div","actions");for(const [s,t] of [["accepted","Accepter"],["rejected","Refuser"]]){const b=node("button",s==="accepted"?"success":"danger",t);b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/reports/"+x.id,{method:"PATCH",body:JSON.stringify({status:s})});renderCategory()}catch(err){error(err.message);b.disabled=false}});row.append(b)}e.append(row)}}host.append(e)})}
+function renderEventManager(host){
+ const events=[];
+ const load=async()=>{const d=await dashboardData();events.splice(0,events.length,...(d.events||[]));return events};
+ const title=currentAction==="Ajouter"?"Ajouter un événement":currentAction==="Modifier"?"Modifier un événement":"Retirer un événement";
+ const panel=node("section","entry");panel.append(node("div","entry-title",title));
+ load().then(items=>{
+  if(currentAction!=="Ajouter"&&!items.length){panel.append(node("p","muted","Aucun événement à gérer."));host.append(panel);return}
+  let selected=items[0]||null;
+  if(currentAction!=="Ajouter"){
+   const label=node("label","","Choisir un événement");
+   const select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";select.style.background="#0b1526";select.style.color="white";select.style.border="1px solid var(--line)";
+   items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||"Sans nom")+" — "+(item.event||"");select.append(option)});
+   select.addEventListener("change",()=>{selected=items.find(item=>item.id===select.value)||null;if(currentAction==="Modifier")fill(selected)});
+   panel.append(label,select);
+  }
+  if(currentAction==="Retirer"){
+   const info=node("p","muted","La suppression retire cet événement de la liste en mémoire du serveur.");
+   const remove=node("button","danger","Confirmer la suppression");
+   remove.addEventListener("click",async()=>{remove.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(selected.id),{method:"DELETE"});await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
+   panel.append(info,remove);host.append(panel);return;
+  }
+  const fields=[
+   ["event","Nom de l'événement"],["name","Nom de la récompense"],["place","Lieu et conditions d'obtention"],["endDate","Date de fin (AAAA-MM-JJ)"],["url","Lien officiel Roblox"]
+  ];
+  const inputs={};
+  const form=node("form","");
+  fields.forEach(([key,labelText])=>{const label=node("label","",labelText);const input=key==="place"?document.createElement("textarea"):document.createElement("input");input.name=key;input.required=true;if(key==="endDate")input.placeholder="2026-12-31";if(key==="url")input.type="url";if(key==="place")input.maxLength=500;else input.maxLength=key==="event"?100:key==="name"?120:300;inputs[key]=input;form.append(label,input)});
+  function fill(item){if(!item)return;fields.forEach(([key])=>{inputs[key].value=item[key]||""})}
+  if(currentAction==="Modifier")fill(selected);
+  const save=node("button","success",currentAction==="Ajouter"?"Ajouter l'événement":"Enregistrer les modifications");save.type="submit";form.append(save);
+  form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());try{await api(currentAction==="Ajouter"?"/api/admin/events":"/api/admin/events/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});await renderCategory()}catch(err){error(err.message);save.disabled=false}});
+  panel.append(form);host.append(panel);
+ }).catch(e=>error(e.message));
+}
 async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
  if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
  actionBar(host);
- if(currentAction!=="Liste"){const p=node("div","entry");p.append(node("div","entry-title",currentAction+" — "+c.name),node("p","muted","Cette action est prévue dans cette catégorie. La gestion des données correspondantes sera ajoutée dans une prochaine étape."));host.append(p);return}
+ if(currentAction!=="Liste"){
+  if(c.id==="events"){renderEventManager(host);return}
+  const p=node("div","entry");p.append(node("div","entry-title",currentAction+" — "+c.name),node("p","muted","Cette action sera connectée dans une prochaine étape."));host.append(p);return
+ }
  if(c.id==="events"||c.id==="reports"){try{const d=await dashboardData();if(c.id==="events")renderEntries(host,d.events||[],"event");else renderEntries(host,d.reports||[],"report")}catch(e){error(e.message)}}
  else if(c.id==="free"||c.id==="paid"){
   const refresh=node("button","success","Actualiser le catalogue");
