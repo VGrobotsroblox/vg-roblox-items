@@ -91,15 +91,10 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     next();
   }
 
-  const attempts = new Map();
   const revokedSessions = new Set();
   app.get("/admin", (_req, res) => { res.set("Cache-Control", "no-store"); res.sendFile(path.join(__dirname, "public", "admin.html")); });
   app.post("/api/admin/login", (req, res) => {
     if (!configured(res)) return;
-    const ip = req.ip || "unknown";
-    const now = Date.now();
-    const attempt = attempts.get(ip) || { count: 0, until: 0 };
-    if (attempt.until > now) return res.status(429).json({ error: "Trop de tentatives. Réessaie dans quelques minutes." });
     const username = String(req.body?.username || "");
     const password = Buffer.from(String(req.body?.password || ""));
     const accessCode = Buffer.from(String(req.body?.accessCode || ""));
@@ -111,12 +106,8 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       return candidate.username === username && validPassword && validCode;
     });
     if (!account) {
-      attempt.count++;
-      if (attempt.count >= 5) { attempt.count = 0; attempt.until = now + 10 * 60 * 1000; }
-      attempts.set(ip, attempt);
       return res.status(401).json({ error: "Identifiants ou code incorrects." });
     }
-    attempts.delete(ip);
     res.cookie("vg_admin_session", makeToken(username), {
       httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 8 * 60 * 60 * 1000
     });
