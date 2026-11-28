@@ -34,17 +34,28 @@ function makeCard(x,originalOrder){const a=document.createElement("article");a.c
 
 const REPORTED_KEY="vgRobloxEventReportsV1";
 function savedReports(){try{return JSON.parse(localStorage.getItem(REPORTED_KEY)||"[]")}catch(_){return []}}
+function sortOwnedEvents(host){[...host.querySelectorAll(".event-card")].sort((a,b)=>Number(a.querySelector(".owned-row input").checked)-Number(b.querySelector(".owned-row input").checked)||Number(a.dataset.originalOrder)-Number(b.dataset.originalOrder)).forEach(card=>host.append(card))}
 function renderEvents(events){
  const host=$("events");host.replaceChildren();
  $("eventCount").textContent=events.length;
  if(!events.length){const e=document.createElement("div");e.className="empty";e.textContent="Aucune récompense recensée pour le moment.";host.append(e);return}
- events.forEach(item=>{
-  const card=document.createElement("article");card.className="event-card";
+ events.forEach((item,index)=>{
+  const card=document.createElement("article");card.className="event-card";card.dataset.originalOrder=String(index);
   const name=document.createElement("div");name.className="event-name";name.textContent=item.name;
   const meta=document.createElement("div");meta.className="event-meta";meta.textContent=item.event+" · Fin annoncée : "+new Date(item.endDate+"T12:00:00").toLocaleDateString("fr-FR");
   const place=document.createElement("div");place.className="event-place";place.textContent="Où l’obtenir : "+item.place;
   const status=document.createElement("span");status.className="event-status";status.textContent=savedReports().includes(item.id)?"Signalé — vérification nécessaire":item.status;
   const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener";link.textContent="Trouver l’événement sur Roblox ↗";
+  const ownedId="event:"+String(item.id);
+  const ownedLabel=document.createElement("label");ownedLabel.className="owned-row";
+  const ownedBox=document.createElement("input");ownedBox.type="checkbox";ownedBox.checked=readOwnedItems().includes(ownedId);
+  const ownedText=document.createElement("span");ownedText.textContent="J'ai cet objet";
+  ownedBox.addEventListener("change",()=>{
+   const saved=readOwnedItems();const next=ownedBox.checked?[...new Set([...saved,ownedId])]:saved.filter(value=>value!==ownedId);
+   try{localStorage.setItem(OWNED_KEY,JSON.stringify(next));sortOwnedEvents(host)}
+   catch(_){ownedBox.checked=!ownedBox.checked;alert("Impossible d'enregistrer cette coche dans ce navigateur.")}
+  });
+  ownedLabel.append(ownedBox,ownedText);
   const report=document.createElement("button");report.className="report-btn";report.textContent=savedReports().includes(item.id)?"Signalement envoyé":"Signaler cet objet";
   report.disabled=savedReports().includes(item.id);
   report.addEventListener("click",async()=>{
@@ -61,8 +72,9 @@ function renderEvents(events){
     status.textContent="Signalé — vérification nécessaire";report.textContent="Signalement envoyé";
    }catch(_){report.disabled=false;report.textContent="Réessayer";alert("Le signalement n’a pas pu être envoyé. Réessaie plus tard.")}
   });
-  card.append(name,meta,place,status,link,report);host.append(card);
+  card.append(name,meta,place,status,link,ownedLabel,report);host.append(card);
  });
+ sortOwnedEvents(host);
 }
 async function loadEvents(){
  try{const response=await fetch("/api/events",{cache:"no-store"});if(!response.ok)throw new Error();const data=await response.json();renderEvents(data.events||[])}
