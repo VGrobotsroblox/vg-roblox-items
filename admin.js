@@ -7,6 +7,8 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   const getCatalogItems = options.getCatalogItems;
   const reports = eventReports;
   const tasks = [];
+  // Surcharges d’affichage réservées à l’administration ; elles ne modifient pas le catalogue public Roblox.
+  const catalogOverrides = new Map();
   for (const item of eventRewards) {
     if (typeof item.verified !== "boolean") item.verified = false;
   }
@@ -131,8 +133,31 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     res.json({
       updatedAt: getCatalogStatus?.().updatedAt || null,
       error: getCatalogStatus?.().error || null,
-      items: Array.isArray(items) ? items : []
+      items: Array.isArray(items) ? items.map(item => ({
+        ...item,
+        adminHidden: catalogOverrides.get(String(item.id))?.hidden === true,
+        adminNote: catalogOverrides.get(String(item.id))?.note || ""
+      })) : []
     });
+  });
+  app.patch("/api/admin/catalog/:id", auth, creatorOnly, (req, res) => {
+    const id = String(req.params.id || "");
+    if (!/^\d{1,20}$/.test(id)) return res.status(400).json({ error: "Identifiant Roblox invalide." });
+    const items = typeof getCatalogItems === "function" ? getCatalogItems() : [];
+    const item = Array.isArray(items) ? items.find(entry => String(entry.id) === id) : null;
+    if (!item) return res.status(404).json({ error: "Objet absent du catalogue actuellement chargé." });
+    const previous = catalogOverrides.get(id) || { hidden: false, note: "" };
+    const hidden = req.body?.hidden;
+    const note = req.body?.note;
+    if (typeof hidden !== "boolean" && typeof note !== "string") {
+      return res.status(400).json({ error: "Aucune modification valide reçue." });
+    }
+    const next = {
+      hidden: typeof hidden === "boolean" ? hidden : previous.hidden,
+      note: typeof note === "string" ? note.trim().slice(0, 300) : previous.note
+    };
+    catalogOverrides.set(id, next);
+    res.json({ ok: true, id, ...next, scope: "administration uniquement" });
   });
 
   app.post("/api/admin/refresh", auth, async (_req, res) => {
