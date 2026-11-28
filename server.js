@@ -8,7 +8,9 @@ app.use(express.static(path.join(__dirname, "public")));
 let cache = { items: [], updatedAt: 0 };
 let lastAttempt = 0;
 let lastError = null;
-const CACHE_TTL = 10 * 60 * 1000;
+let refreshPromise = null;
+let lastManualRefreshAt = 0;
+const CACHE_TTL = 60 * 60 * 1000;
 const ERROR_COOLDOWN = 10 * 60 * 1000;
 async function searchCatalog() {
   const params = new URLSearchParams({ Category: "1", Limit: "30", SortType: "3", CreatorTargetId: "1", CreatorType: "User" });
@@ -51,12 +53,32 @@ async function fetchItems() {
     throw error;
   }
 }
+async function refreshItemsSingleFlight() {
+  if (!refreshPromise) refreshPromise = fetchItems();
+  try { await refreshPromise; }
+  finally { refreshPromise = null; }
+}
+async function refreshItemsManually() {
+  const now = Date.now();
+  if (now - lastManualRefreshAt < 60 * 1000) {
+    const error = new Error("Une actualisation manuelle vient déjà d’être effectuée. Réessaie dans une minute.");
+    error.status = 429;
+    throw error;
+  }
+  lastManualRefreshAt = now;
+  lastAttempt = now;
+  await refreshItemsSingleFlight();
+  return { updatedAt: cache.updatedAt, itemCount: cache.items.length };
+}
+function getCatalogStatus() {
+  return { updatedAt: cache.updatedAt, itemCount: cache.items.length, error: lastError };
+}
 app.get("/api/items", async (_req, res) => {
   const now = Date.now();
   if (lastError && now - lastAttempt < ERROR_COOLDOWN) return res.json({ ...cache, error: lastError, retryInSeconds: Math.ceil((ERROR_COOLDOWN - (now - lastAttempt)) / 1000) });
   if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) return res.json({ ...cache, error: null });
   lastAttempt = now;
-  try { await fetchItems(); res.json({ ...cache, error: null, retryInSeconds: 0 }); }
+  try { await refreshItemsSingleFlight(); res.json({ ...cache, error: null, retryInSeconds: 0 }); }
   catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
 });
 const eventRewards = [
@@ -72,6 +94,6 @@ const eventRewards = [
   { id:"great-build-sapphire-brick-circlet", event:"The Great Build", name:"Sapphire Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un administrateur Roblox participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/games/98487757108234/The-Great-Build" }
 ];
 const eventReports = [];
-require("./admin")(app, eventRewards, eventReports);
+require("./admin")(app, eventRewards, eventReports, { refreshCatalog: refreshItemsManually, getCatalogStatus });
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(PORT, () => console.log("VG ROBLOX ITEMS sur le port " + PORT));
