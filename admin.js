@@ -167,6 +167,43 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     res.json({ ok: true, id, ...next, scope: "administration uniquement" });
   });
 
+  function validateCatalogInput(body) {
+    const id = String(body?.id || "").trim();
+    const name = String(body?.name || "").trim();
+    const category = String(body?.category || "");
+    const price = Number(body?.price);
+    if (!/^\\d{1,20}$/.test(id) || Number(id) <= 0) return { error: "L’identifiant Roblox doit être un nombre positif." };
+    if (name.length < 2 || name.length > 120) return { error: "Le nom doit contenir entre 2 et 120 caractères." };
+    if (!["free", "paid"].includes(category)) return { error: "Catégorie invalide." };
+    if (!Number.isInteger(price) || price < 0 || price > 10000000) return { error: "Le prix doit être un nombre entier valide." };
+    if (category === "free" && price !== 0) return { error: "Un objet gratuit doit avoir un prix de 0 Robux." };
+    if (category === "paid" && price <= 0) return { error: "Un objet payant doit avoir un prix supérieur à 0 Robux." };
+    return { value: { id, name, price, free: category === "free", url: "https://www.roblox.com/catalog/" + id, image: "https://www.roblox.com/asset-thumbnail/image?assetId=" + id + "&width=420&height=420&format=png", creator: "Ajout manuel", creatorHasVerifiedBadge: false, deadline: null, manuallyManaged: true } };
+  }
+  app.post("/api/admin/catalog", auth, (req, res) => {
+    if (!options.catalogManager) return res.status(503).json({ error: "Gestion du catalogue indisponible." });
+    const checked = validateCatalogInput(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    if (options.catalogManager.exists(checked.value.id)) return res.status(409).json({ error: "Cet identifiant Roblox existe déjà dans le catalogue." });
+    options.catalogManager.add(checked.value);
+    res.status(201).json({ ok: true, item: checked.value });
+  });
+  app.put("/api/admin/catalog/:id", auth, (req, res) => {
+    if (!options.catalogManager) return res.status(503).json({ error: "Gestion du catalogue indisponible." });
+    const checked = validateCatalogInput({ ...req.body, id: req.params.id });
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    if (!options.catalogManager.exists(req.params.id)) return res.status(404).json({ error: "Objet introuvable." });
+    const { id, ...changes } = checked.value;
+    options.catalogManager.update(id, changes);
+    res.json({ ok: true, item: options.catalogManager.getItems().find(item => String(item.id) === id) });
+  });
+  app.delete("/api/admin/catalog/:id", auth, (req, res) => {
+    if (!options.catalogManager) return res.status(503).json({ error: "Gestion du catalogue indisponible." });
+    if (!options.catalogManager.exists(req.params.id)) return res.status(404).json({ error: "Objet introuvable." });
+    options.catalogManager.remove(req.params.id);
+    res.json({ ok: true, id: req.params.id });
+  });
+
   app.post("/api/admin/refresh", auth, async (_req, res) => {
     if (typeof refreshCatalog !== "function") return res.status(503).json({ error: "Actualisation administrateur indisponible." });
     try {
