@@ -67,10 +67,60 @@ function renderEventManager(host){
   panel.append(form);host.append(panel);
  }).catch(e=>error(e.message));
 }
+async function renderManagedRecords(host,kind){
+ const isGame=kind==="games";
+ const endpoint=isGame?"/api/admin/games":"/api/admin/game-codes";
+ const singular=isGame?"jeu":"code";
+ const fields=isGame?[["name","Nom du jeu"],["url","Lien officiel Roblox"],["description","Description"]]:[["game","Nom du jeu"],["code","Code"],["reward","Récompense"]];
+ let records=[];
+ try{const data=await api(endpoint);records=isGame?(data.games||[]):(data.codes||[])}catch(e){error(e.message);return}
+ const renderList=()=>{
+  host.replaceChildren();
+  const bar=node("div","actions");
+  [["Liste","Liste"],["Ajouter","Ajouter"],["Modifier","Modifier"],["Retirer","Retirer"]].forEach(([value,label])=>{const b=node("button",currentAction===value?"active":"",label);b.addEventListener("click",()=>{currentAction=value;renderCategory()});bar.append(b)});
+  host.append(bar);
+  if(!records.length){host.append(node("div","muted","Aucun "+singular+" enregistré pour le moment."));return}
+  records.forEach(record=>{
+   const card=node("article","entry");
+   card.append(node("div","entry-title",isGame?record.name:record.game+" — "+record.code));
+   card.append(node("div","entry-meta",isGame?(record.description||"Aucune description"):(record.reward+" · "+record.status)));
+   if(isGame){const link=node("a","","Ouvrir le jeu ↗");link.href=record.url;link.target="_blank";link.rel="noopener";card.append(link)}
+   else card.append(node("span","pill "+(record.status==="Répertorié actif"?"ok":record.status==="Expiré"?"no":""),record.status));
+   host.append(card);
+  });
+ };
+ if(currentAction==="Liste"){renderList();return}
+ const bar=node("div","actions");const back=node("button","","← Retour à la liste");back.addEventListener("click",()=>{currentAction="Liste";renderCategory()});bar.append(back);host.append(bar);
+ const panel=node("section","entry");
+ panel.append(node("div","entry-title",currentAction+" — "+(isGame?"un jeu":"un code de jeu")));
+ let selected=null;
+ if(currentAction==="Modifier"||currentAction==="Retirer"){
+  if(!records.length){panel.append(node("p","muted","Aucun élément à gérer."));host.append(panel);return}
+  const label=node("label","","Sélectionner "+(isGame?"un jeu":"un code"));
+  const select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";select.style.background="#0b1526";select.style.color="white";select.style.border="1px solid var(--line)";
+  records.forEach(record=>{const option=document.createElement("option");option.value=record.id;option.textContent=isGame?record.name:(record.game+" — "+record.code);select.append(option)});
+  selected=records[0];select.addEventListener("change",()=>{selected=records.find(item=>item.id===select.value)||null;fields.forEach(([key])=>{if(inputs[key])inputs[key].value=selected?.[key]||""});if(statusSelect)statusSelect.value=selected?.status||"À vérifier"});
+  panel.append(label,select);
+ }
+ if(currentAction==="Retirer"){
+  const remove=node("button","danger","Confirmer la suppression");
+  remove.addEventListener("click",async()=>{if(!selected)return;remove.disabled=true;try{await api(endpoint+"/"+encodeURIComponent(selected.id),{method:"DELETE"});currentAction="Liste";await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
+  panel.append(node("p","muted","La suppression retire cet élément de la liste gérée par le panneau admin."),remove);host.append(panel);return;
+ }
+ const form=node("form","");
+ const inputs={};
+ fields.forEach(([key,labelText])=>{const label=node("label","",labelText);const input=key==="description"?document.createElement("textarea"):node("input","");input.name=key;input.required=key!=="description";input.maxLength=key==="description"?500:key==="url"?300:key==="reward"?180:120;if(key==="url"){input.type="url";input.placeholder="https://www.roblox.com/games/..."}inputs[key]=input;form.append(label,input)});
+ let statusSelect=null;
+ if(!isGame){const label=node("label","","Statut du code");statusSelect=document.createElement("select");statusSelect.style.width="100%";statusSelect.style.padding="12px";statusSelect.style.borderRadius="10px";statusSelect.style.background="#0b1526";statusSelect.style.color="white";statusSelect.style.border="1px solid var(--line)";["Répertorié actif","À vérifier","Expiré"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;statusSelect.append(option)});form.append(label,statusSelect)}
+ if(currentAction==="Modifier"&&selected){fields.forEach(([key])=>inputs[key].value=selected[key]||"");if(statusSelect)statusSelect.value=selected.status||"À vérifier"}
+ const save=node("button","success",currentAction==="Ajouter"?"Ajouter":"Enregistrer les modifications");save.type="submit";form.append(save);
+ form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());if(statusSelect)payload.status=statusSelect.value;try{await api(currentAction==="Ajouter"?endpoint:endpoint+"/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(e){error(e.message);save.disabled=false}});
+ panel.append(form);host.append(panel);
+}
 async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
  if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
- if(c.id==="events") actionBar(host);
- if(currentAction!=="Liste" && c.id==="events"){renderEventManager(host);return}
+ if(c.id==="events"){actionBar(host);if(currentAction!=="Liste"){renderEventManager(host);return}}
+ if(c.id==="games"||c.id==="codes"){await renderManagedRecords(host,c.id);return}
  if(c.id==="events"||c.id==="reports"){try{const d=await dashboardData();if(c.id==="events")renderEntries(host,d.events||[],"event");else renderEntries(host,d.reports||[],"report")}catch(e){error(e.message)}}
  else if(c.id==="free"||c.id==="paid"){
   const refresh=node("button","success","Actualiser le catalogue");
@@ -104,7 +154,6 @@ async function renderCategory(){error("");const host=$("categoryBody");host.repl
    });
   }catch(e){error(e.message)}
  }
- else host.append(node("div","muted","Aucun jeu ou code n'est encore connecté à cette rubrique dans cette version privée."));
 }
 function renderSiteTools(host){
  const audit=node("section","entry");audit.append(node("div","entry-title","CONTRÔLE INTÉGRAL DU SITE"),node("p","muted","Actualise le catalogue et contrôle les événements, les codes et les objets gratuits/payants. Les vérifications nécessitant une confirmation humaine seront indiquées comme telles."));
