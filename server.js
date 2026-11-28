@@ -3,6 +3,7 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API = "https://catalog.roblox.com/v1/search/items/details";
+app.use(express.json({ limit: "10kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 let cache = { items: [], updatedAt: 0 };
 let lastAttempt = 0;
@@ -71,17 +72,6 @@ const eventRewards = [
   { id:"great-build-sapphire-brick-circlet", event:"The Great Build", name:"Sapphire Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un administrateur Roblox participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/games/98487757108234/The-Great-Build" }
 ];
 const eventReports = [];
-app.get("/api/events", (_req, res) => res.json({ events:eventRewards, reports:eventReports.length }));
-app.post("/api/reports", express.json({ limit:"4kb" }), (req, res) => {
-  const { eventId, reason } = req.body || {};
-  const event = eventRewards.find(x => x.id === eventId);
-  if (!event) return res.status(404).json({ error:"Objet introuvable." });
-  const allowed = ["Objet introuvable","Mauvais lieu d’obtention","Récompense déjà indisponible","Information incorrecte","Autre"];
-  if (!allowed.includes(reason)) return res.status(400).json({ error:"Motif de signalement invalide." });
-  const report = { eventId, eventName:event.name, reason, createdAt:new Date().toISOString() };
-  eventReports.push(report);
-  console.log("[SIGNALEMENT OBJET]", JSON.stringify(report));
-  res.status(201).json({ ok:true, status:"Signalé — vérification nécessaire" });
-});
+require("./admin")(app, eventRewards, eventReports);
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(PORT, () => console.log("VG ROBLOX ITEMS sur le port " + PORT));
