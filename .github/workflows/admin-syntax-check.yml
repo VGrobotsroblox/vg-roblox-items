@@ -3,7 +3,7 @@ name: Vérification du panneau admin
 on:
   push:
     branches:
-      - feature/private-admin-panel
+      - feature/admin-final-from-main
   pull_request:
     branches:
       - main
