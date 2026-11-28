@@ -135,7 +135,7 @@ function renderGameRewards(){
  const table=document.createElement("table");table.className="game-code-table";
  const caption=document.createElement("caption");caption.textContent="TABLEAU DES CODES DE JEUX ROBLOX";table.append(caption);
  const thead=document.createElement("thead"),headRow=document.createElement("tr");
- ["Nom du jeu","Code","Récompense","Statut","Date de création","Action"].forEach(label=>{const th=document.createElement("th");th.scope="col";th.textContent=label;headRow.append(th)});
+ ["Nom du jeu","Code","Récompense","Statut","Action"].forEach(label=>{const th=document.createElement("th");th.scope="col";th.textContent=label;headRow.append(th)});
  thead.append(headRow);table.append(thead);
  const tbody=document.createElement("tbody");
  GAME_REWARDS.forEach(item=>{
@@ -144,11 +144,10 @@ function renderGameRewards(){
   const code=document.createElement("td");const codeText=document.createElement("strong");codeText.className="table-code";codeText.textContent=item.code;code.append(codeText);
   const reward=document.createElement("td");reward.textContent=item.name;
   const status=document.createElement("td");status.textContent=item.status;status.className=item.status==="À vérifier"?"status-check":"status-listed";
-  const created=document.createElement("td");created.textContent="Date non renseignée";
   const action=document.createElement("td");const copy=document.createElement("button");copy.type="button";copy.textContent="Copier";
   copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.code);copy.textContent="Copié !"}catch(_){copy.textContent=item.code}});
   action.append(copy,createReportButton("game-code:"+item.id,item.name+" ("+item.code+")","Récompense de jeu officiel"));
-  tr.append(game,code,reward,status,created,action);tbody.append(tr);
+  tr.append(game,code,reward,status,action);tbody.append(tr);
  });
  table.append(tbody);wrap.append(table);
  const copyAll=document.createElement("button");copyAll.type="button";copyAll.className="copy-all-games";copyAll.textContent="Copier tous les codes";
