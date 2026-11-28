@@ -1,24 +1,25 @@
 const crypto = require("crypto");
+const path = require("path");
 
 module.exports = function registerAdmin(app, eventRewards, eventReports, options = {}) {
   const refreshCatalog = options.refreshCatalog;
   const getCatalogStatus = options.getCatalogStatus;
-  // Données temporaires en mémoire : aucune base de données ni aucun service payant.
   const reports = eventReports;
+  const tasks = [];
   for (const item of eventRewards) {
     if (typeof item.verified !== "boolean") item.verified = false;
   }
 
   function getAdminAccounts() {
     return [
-      { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD, code: process.env.ADMIN_ACCESS_CODE },
-      { username: process.env.ADMIN2_USERNAME, password: process.env.ADMIN2_PASSWORD, code: process.env.ADMIN2_ACCESS_CODE }
-    ].filter(account => account.username && account.password && /^\\d{6}$/.test(account.code || ""));
+      { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD, code: process.env.ADMIN_ACCESS_CODE, role: "creator" },
+      { username: process.env.ADMIN2_USERNAME, password: process.env.ADMIN2_PASSWORD, code: process.env.ADMIN2_ACCESS_CODE, role: "deputy" }
+    ].filter(account => account.username && account.password && /^\d{6}$/.test(account.code || ""));
   }
   function configured(res) {
     const accounts = getAdminAccounts();
-    if (!accounts.length || !process.env.SESSION_SECRET) {
-      res.status(503).json({ error: "Connexion administrateur non configurée dans Render (identifiants, code à six chiffres ou secret de session manquant)." });
+    if (accounts.length < 2 || !process.env.SESSION_SECRET) {
+      res.status(503).json({ error: "Les deux comptes administrateur et le secret de session doivent être configurés dans Render." });
       return false;
     }
     if (accounts.some(account => account.password.length < 12) || process.env.SESSION_SECRET.length < 32) {
@@ -34,29 +35,37 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     const payload = Buffer.from(JSON.stringify({ u: user, e: Date.now() + 8 * 60 * 60 * 1000 })).toString("base64url");
     return payload + "." + sign(payload);
   }
-  function hasSession(req) {
+  function getSession(req) {
     const cookies = Object.fromEntries((req.headers.cookie || "").split(";").map(part => {
       const i = part.indexOf("=");
-      return i < 0 ? ["", ""] : [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())];
+      if (i < 0) return ["", ""];
+      try { return [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())]; }
+      catch (_) { return ["", ""]; }
     }));
     const parts = (cookies.vg_admin_session || "").split(".");
-    if (parts.length !== 2) return false;
+    if (parts.length !== 2) return null;
     const actual = Buffer.from(parts[1]);
     const expected = Buffer.from(sign(parts[0]));
-    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return false;
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
     try {
       const data = JSON.parse(Buffer.from(parts[0], "base64url").toString());
-      return getAdminAccounts().some(account => account.username === data.u) && data.e > Date.now();
-    } catch (_) { return false; }
+      if (!data || data.e <= Date.now()) return null;
+      return getAdminAccounts().find(account => account.username === data.u) || null;
+    } catch (_) { return null; }
   }
   function auth(req, res, next) {
     if (!configured(res)) return;
-    if (!hasSession(req)) return res.status(401).json({ error: "Connexion administrateur requise." });
+    if (!getSession(req)) return res.status(401).json({ error: "Connexion administrateur requise." });
+    next();
+  }
+  function creatorOnly(req, res, next) {
+    const account = getSession(req);
+    if (!account || account.role !== "creator") return res.status(403).json({ error: "Cette fonction est réservée au compte créateur VGrobots." });
     next();
   }
 
   const attempts = new Map();
-  app.get("/admin", (_req, res) => res.sendFile(require("path").join(__dirname, "public", "admin.html")));
+  app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
   app.post("/api/admin/login", (req, res) => {
     if (!configured(res)) return;
     const ip = req.ip || "unknown";
@@ -83,7 +92,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     res.cookie("vg_admin_session", makeToken(username), {
       httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 8 * 60 * 60 * 1000
     });
-    res.json({ ok: true });
+    res.json({ ok: true, role: account.role });
   });
   app.post("/api/admin/logout", (_req, res) => {
     res.clearCookie("vg_admin_session", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
@@ -91,12 +100,11 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   });
   app.get("/api/admin/session", (req, res) => {
     if (!configured(res)) return;
-    res.json({ authenticated: hasSession(req) });
+    const account = getSession(req);
+    res.json({ authenticated: !!account, role: account?.role || null, username: account?.username || null });
   });
 
-  app.get("/api/events", (_req, res) => {
-    res.json({ events: eventRewards, reports: reports.length });
-  });
+  app.get("/api/events", (_req, res) => res.json({ events: eventRewards, reports: reports.length }));
   app.post("/api/reports", (req, res) => {
     const { eventId, reason } = req.body || {};
     const allowed = ["Objet introuvable", "Mauvais lieu d’obtention", "Récompense déjà indisponible", "Information incorrecte", "Autre"];
@@ -125,6 +133,73 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       res.status(error.status || 502).json({ error: error.message || "Impossible d’actualiser le catalogue." });
     }
   });
+
+  app.post("/api/admin/site-audit", auth, creatorOnly, async (_req, res) => {
+    const checkedAt = new Date().toISOString();
+    const findings = [];
+    let catalogRefresh = null;
+    let catalogError = null;
+    try {
+      if (typeof refreshCatalog === "function") catalogRefresh = await refreshCatalog();
+      else catalogError = "Actualisation du catalogue non configurée.";
+    } catch (error) {
+      catalogError = error.message || "Échec de l’actualisation du catalogue.";
+    }
+
+    const eventChecks = eventRewards.map(item => {
+      const missing = [];
+      if (!item.name) missing.push("nom manquant");
+      if (!item.place) missing.push("lieu d’obtention manquant");
+      if (!item.url) missing.push("lien manquant");
+      if (!item.endDate || Number.isNaN(Date.parse(item.endDate))) missing.push("date de fin absente ou invalide");
+      if (!item.verified) missing.push("vérification humaine non confirmée");
+      return { id: item.id, name: item.name, ok: missing.length === 0, findings: missing };
+    });
+    const eventIssues = eventChecks.filter(item => !item.ok);
+    if (eventIssues.length) findings.push({ section: "Événements", count: eventIssues.length, details: eventIssues });
+
+    let catalog = null;
+    if (typeof getCatalogStatus === "function") catalog = getCatalogStatus();
+    if (catalogError) findings.push({ section: "Objets gratuits et payants", details: [catalogError] });
+    else if (!catalog || !catalog.updatedAt) findings.push({ section: "Objets gratuits et payants", details: ["Aucune donnée de catalogue disponible pour contrôler les objets."] });
+    else if (catalog.error) findings.push({ section: "Objets gratuits et payants", details: [catalog.error] });
+
+    // Aucun référentiel de codes de jeux n'est branché au serveur à ce stade :
+    // le rapport le signale au lieu de prétendre que les codes ont été vérifiés.
+    findings.push({ section: "Codes de jeux", details: ["Contrôle automatique impossible : aucun référentiel de codes n'est connecté à cette version privée. Vérification manuelle nécessaire."] });
+    const report = {
+      checkedAt,
+      catalogRefresh,
+      catalogError,
+      catalog,
+      totals: {
+        events: eventRewards.length,
+        eventsNeedingReview: eventIssues.length,
+        catalogItems: catalog?.itemCount ?? null,
+        findings: findings.length
+      },
+      findings
+    };
+    console.log("[AUDIT ADMIN]", JSON.stringify({ checkedAt, totals: report.totals }));
+    res.json({ ok: true, report });
+  });
+
+  app.post("/api/admin/tasks", auth, creatorOnly, (req, res) => {
+    const description = String(req.body?.description || "").trim();
+    if (description.length < 5 || description.length > 2000) return res.status(400).json({ error: "Décris le problème en 5 à 2 000 caractères." });
+    const task = {
+      id: crypto.randomUUID(),
+      type: "bug",
+      description,
+      createdAt: new Date().toISOString(),
+      status: "À traiter"
+    };
+    tasks.unshift(task);
+    if (tasks.length > 100) tasks.length = 100;
+    console.log("[TACHE BUG ADMIN]", JSON.stringify(task));
+    res.status(201).json({ ok: true, task });
+  });
+  app.get("/api/admin/tasks", auth, creatorOnly, (_req, res) => res.json({ tasks }));
 
   app.get("/api/admin/dashboard", auth, (_req, res) => {
     res.json({
