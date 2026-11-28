@@ -263,6 +263,9 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       totals: {
         events: eventRewards.length,
         eventsNeedingReview: eventIssues.length,
+        games: managedGames.length,
+        gameCodes: managedCodes.length,
+        gameCodesNeedingReview: codeIssues.length,
         catalogItems: catalog?.itemCount ?? (Array.isArray(catalogItems) ? catalogItems.length : null),
         catalogItemsNeedingReview: invalidCatalogItems.length,
         findings: findings.length
