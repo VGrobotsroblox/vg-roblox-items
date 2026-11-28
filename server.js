@@ -7,7 +7,7 @@ app.use(express.static(path.join(__dirname, "public")));
 let cache = { items: [], updatedAt: 0 };
 let lastAttempt = 0;
 let lastError = null;
-const CACHE_TTL = 10 * 60 * 1000;
+const CACHE_TTL = 60 * 60 * 1000;
 const ERROR_COOLDOWN = 10 * 60 * 1000;
 async function searchCatalog() {
   const params = new URLSearchParams({ Category: "1", Limit: "30", SortType: "3", CreatorTargetId: "1", CreatorType: "User" });
