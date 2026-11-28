@@ -7,7 +7,7 @@ for (const file of ["admin.js", "server.js"]) {
 }
 
 const html = fs.readFileSync("public/admin.html", "utf8");
-const match = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
+const match = html.match(/<script>([\s\S]*?)<\/script>/i);
 if (!match) throw new Error("Script de l'interface admin introuvable.");
 new vm.Script(match[1], { filename: "public/admin.html inline script" });
 console.log("Syntaxe valide : script intégré de public/admin.html");
