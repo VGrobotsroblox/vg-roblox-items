@@ -101,24 +101,29 @@ function renderEvents(events){
  sortOwnedEvents(host);
 }
 const GAME_REWARDS=[
- {id:"island-diy",game:"Island of Move",name:"Kinetic Staff",code:"DIY"},
- {id:"island-getmoving",game:"Island of Move",name:"Speedy Shades",code:"GETMOVING"},
- {id:"island-settingthestage",game:"Island of Move",name:"Build It Backpack",code:"SETTINGTHESTAGE"},
- {id:"island-strikeapose",game:"Island of Move",name:"Hustle Hat",code:"STRIKEAPOSE"},
- {id:"island-victorylap",game:"Island of Move",name:"Cardio Cans",code:"VICTORYLAP"},
- {id:"island-worldalive",game:"Island of Move",name:"Crystalline Companion",code:"WORLDALIVE"},
- {id:"mansion-boardwalk",game:"Mansion of Wonder",name:"Ring of Flames",code:"BOARDWALK"},
- {id:"mansion-fxartist",game:"Mansion of Wonder",name:"Artist Backpack",code:"FXARTIST"},
- {id:"mansion-glimmer",game:"Mansion of Wonder",name:"Head Slime",code:"GLIMMER"},
- {id:"mansion-particlewizard",game:"Mansion of Wonder",name:"Tomes of the Magus",code:"PARTICLEWIZARD"},
- {id:"mansion-thingsgoboom",game:"Mansion of Wonder",name:"Ghastly Aura",code:"THINGSGOBOOM"}
+ {id:"island-wonderland",game:"Island of Move",name:"Mystic Wings",code:"WONDERLAND",status:"À vérifier"},
+ {id:"island-sparkles2025",game:"Island of Move",name:"Rainbow Aura Effect",code:"SPARKLES2025",status:"À vérifier"},
+ {id:"island-highscore",game:"Island of Move",name:"Winner’s Wave Emote",code:"HIGHSCORE",status:"À vérifier"},
+ {id:"island-moveit2025",game:"Island of Move",name:"Cardio Crank Animation Pack",code:"MOVEIT2025",status:"À vérifier"},
+ {id:"island-victoryrun",game:"Island of Move",name:"Build It Backpack",code:"VICTORYRUN",status:"À vérifier"},
+ {id:"island-diy",game:"Island of Move",name:"Kinetic Staff",code:"DIY",status:"Répertorié actif"},
+ {id:"island-getmoving",game:"Island of Move",name:"Speedy Shades",code:"GETMOVING",status:"Répertorié actif"},
+ {id:"island-settingthestage",game:"Island of Move",name:"Build It Backpack",code:"SETTINGTHESTAGE",status:"Répertorié actif"},
+ {id:"island-strikeapose",game:"Island of Move",name:"Hustle Hat",code:"STRIKEAPOSE",status:"Répertorié actif"},
+ {id:"island-victorylap",game:"Island of Move",name:"Cardio Cans",code:"VICTORYLAP",status:"Répertorié actif"},
+ {id:"island-worldalive",game:"Island of Move",name:"Crystalline Companion",code:"WORLDALIVE",status:"Répertorié actif"},
+ {id:"mansion-boardwalk",game:"Mansion of Wonder",name:"Ring of Flames",code:"BOARDWALK",status:"Répertorié actif"},
+ {id:"mansion-fxartist",game:"Mansion of Wonder",name:"Artist Backpack",code:"FXARTIST",status:"Répertorié actif"},
+ {id:"mansion-glimmer",game:"Mansion of Wonder",name:"Head Slime",code:"GLIMMER",status:"Répertorié actif"},
+ {id:"mansion-particlewizard",game:"Mansion of Wonder",name:"Tomes of the Magus",code:"PARTICLEWIZARD",status:"Répertorié actif"},
+ {id:"mansion-thingsgoboom",game:"Mansion of Wonder",name:"Ghastly Aura",code:"THINGSGOBOOM",status:"Répertorié actif"}
 ];
 function renderGameRewards(){
  const host=$("gameRewards");host.replaceChildren();
  GAME_REWARDS.forEach(item=>{
   const card=document.createElement("article");card.className="game-reward";
   const name=document.createElement("strong");name.textContent=item.name;
-  const game=document.createElement("small");game.textContent="Jeu : "+item.game+" · Récompense annoncée, code à tester";
+  const game=document.createElement("small");game.textContent="Jeu : "+item.game+" · "+item.status;
   const code=document.createElement("div");code.className="game-code";code.textContent=item.code;
   const actions=document.createElement("div");actions.className="code-actions";
   const copy=document.createElement("button");copy.type="button";copy.textContent="Copier le code";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.code);copy.textContent="Code copié !"}catch(_){copy.textContent=item.code}});
