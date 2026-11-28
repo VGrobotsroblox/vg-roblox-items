@@ -23,10 +23,7 @@ async function searchCatalog(extraParams = {}) {
     headers: { "Accept": "application/json", "User-Agent": "VG-ROBLOX-ITEMS/1.0" }
   });
   if (response.status === 429) {
-    const retryAfter = response.headers.get("retry-after");
-    throw new Error(retryAfter
-      ? "Roblox limite temporairement les demandes. Réessaie dans " + retryAfter + " seconde(s)."
-      : "Roblox limite temporairement les demandes (HTTP 429). Réessaie dans quelques minutes.");
+    throw new Error("Roblox limite temporairement les demandes (HTTP 429). Les résultats précédents sont conservés. Réessaie dans quelques minutes.");
   }
   if (!response.ok) throw new Error("Roblox API status " + response.status);
   const data = await response.json();
@@ -47,43 +44,49 @@ async function searchCatalog(extraParams = {}) {
 }
 
 async function fetchItems() {
-  // Catalogue du compte Roblox officiel, avec une seule page par recherche.
-  const official = await searchCatalog({
-    CreatorTargetId: "1",
-    CreatorType: "User"
-  });
-  // Recherche séparée des objets gratuits de tous les créateurs.
-  // Certains objets d'événements peuvent apparaître ici, mais Roblox ne fournit
-  // pas de filtre fiable permettant de distinguer automatiquement les récompenses d'événements.
-  const community = await searchCatalog({ MaxPrice: "0" });
-  const unique = list => [...new Map(list.map(x => [x.id, x])).values()];
-  return {
-    items: unique(official),
-    communityFreeItems: unique(community.filter(x => x.free))
-  };
+  // Les deux recherches sont indépendantes : l'échec de l'une ne vide pas l'autre.
+  const results = await Promise.allSettled([
+    searchCatalog({ CreatorTargetId: "1", CreatorType: "User" }),
+    searchCatalog({ MaxPrice: "0" })
+  ]);
+  const errors = [];
+  if (results[0].status === "fulfilled") {
+    cache.items = [...new Map(results[0].value.map(x => [x.id, x])).values()];
+  } else errors.push("Catalogue officiel : " + results[0].reason.message);
+
+  if (results[1].status === "fulfilled") {
+    cache.communityFreeItems = [...new Map(results[1].value.filter(x => x.free).map(x => [x.id, x])).values()];
+  } else errors.push("Objets gratuits communautaires : " + results[1].reason.message);
+
+  if (results.some(x => x.status === "fulfilled")) cache.updatedAt = Date.now();
+  lastError = errors.length ? errors.join(" · ") : null;
 }
 
 app.get("/api/items", async (_req, res) => {
   const now = Date.now();
-  if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) {
-    return res.json({ ...cache, error: null });
-  }
   if (lastError && now - lastAttempt < ERROR_COOLDOWN) {
-    return res.status(200).json({
+    return res.json({
       ...cache,
       error: lastError,
       retryInSeconds: Math.ceil((ERROR_COOLDOWN - (now - lastAttempt)) / 1000)
     });
   }
+  if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) {
+    return res.json({ ...cache, error: null });
+  }
+
   lastAttempt = now;
   try {
-    cache = { ...await fetchItems(), updatedAt: Date.now() };
-    lastError = null;
-    res.json({ ...cache, error: null });
+    await fetchItems();
+    res.json({
+      ...cache,
+      error: lastError,
+      retryInSeconds: lastError ? ERROR_COOLDOWN / 1000 : 0
+    });
   } catch (error) {
     lastError = error.message || "Catalogue Roblox momentanément indisponible.";
     console.error(lastError);
-    res.status(200).json({
+    res.json({
       ...cache,
       error: lastError,
       retryInSeconds: Math.ceil(ERROR_COOLDOWN / 1000)
