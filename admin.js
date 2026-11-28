@@ -212,6 +212,18 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     res.status(201).json({ ok: true, task });
   });
   app.get("/api/admin/tasks", auth, creatorOnly, (_req, res) => res.json({ tasks }));
+  app.patch("/api/admin/tasks/:id", auth, creatorOnly, (req, res) => {
+    const status = String(req.body?.status || "");
+    if (!["À traiter", "En cours", "Terminé"].includes(status)) {
+      return res.status(400).json({ error: "Statut de tâche invalide." });
+    }
+    const task = tasks.find(entry => entry.id === req.params.id);
+    if (!task) return res.status(404).json({ error: "Tâche introuvable." });
+    task.status = status;
+    task.updatedAt = new Date().toISOString();
+    res.json({ ok: true, task });
+  });
+
 
   app.get("/api/admin/dashboard", auth, (_req, res) => {
     res.json({
