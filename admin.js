@@ -57,14 +57,19 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     const payload = Buffer.from(JSON.stringify({ u: user, e: Date.now() + 8 * 60 * 60 * 1000 })).toString("base64url");
     return payload + "." + sign(payload);
   }
-  function getSession(req) {
+  function getSessionToken(req) {
     const cookies = Object.fromEntries((req.headers.cookie || "").split(";").map(part => {
       const i = part.indexOf("=");
       if (i < 0) return ["", ""];
       try { return [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())]; }
       catch (_) { return ["", ""]; }
     }));
-    const parts = (cookies.vg_admin_session || "").split(".");
+    return cookies.vg_admin_session || "";
+  }
+  function getSession(req) {
+    const token = getSessionToken(req);
+    if (!token || revokedSessions.has(token)) return null;
+    const parts = token.split(".");
     if (parts.length !== 2) return null;
     const actual = Buffer.from(parts[1]);
     const expected = Buffer.from(sign(parts[0]));
@@ -87,6 +92,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   }
 
   const attempts = new Map();
+  const revokedSessions = new Set();
   app.get("/admin", (_req, res) => { res.set("Cache-Control", "no-store"); res.sendFile(path.join(__dirname, "public", "admin.html")); });
   app.post("/api/admin/login", (req, res) => {
     if (!configured(res)) return;
@@ -116,7 +122,12 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     });
     res.json({ ok: true, role: account.role });
   });
-  app.post("/api/admin/logout", (_req, res) => {
+  app.post("/api/admin/logout", (req, res) => {
+    const token = getSessionToken(req);
+    if (token) {
+      revokedSessions.add(token);
+      if (revokedSessions.size > 1000) revokedSessions.delete(revokedSessions.values().next().value);
+    }
     res.clearCookie("vg_admin_session", { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
     res.json({ ok: true });
   });
