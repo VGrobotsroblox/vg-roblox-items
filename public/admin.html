@@ -68,6 +68,42 @@ body.deputy .entry pre,body.deputy .report pre{background:#f4faff;color:#29445f;
 body.deputy .task{border-left-color:#e9a9c8}
 @media(max-width:800px){body.deputy #categories button{min-height:54px}}
 
+
+/* Interface simplifiée — navigation courte et panneaux épurés */
+main{max-width:1180px;margin:18px auto;padding:0 16px 32px}
+header{padding:14px 20px}
+header h1{font-size:clamp(22px,3vw,30px);margin:5px 0}
+#dashboard{display:flex;flex-direction:column;gap:12px}
+#dashboard>.toolbar{order:0;padding:14px 16px}
+#dashboard>.entry{order:1;margin:0;padding:10px 14px;font-size:12px}
+#categories{order:2;position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+#categories button{min-height:48px;padding:10px 12px;text-align:center;font-size:14px}
+#categories small{display:none}
+#homePanel,#profilePanel,#categoryPanel{order:3;width:100%;margin:0;padding:16px}
+#homePanel .hero{padding:16px;margin-bottom:12px}
+#homePanel .hero h2{font-size:22px}
+.home-grid{grid-template-columns:1fr 1fr;gap:10px}
+.profile-card,.quick-card{padding:14px}
+.profile-card p{display:none}
+.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.quick-actions button{min-height:42px}
+#categoryPanel .toolbar{margin-bottom:10px}
+#categoryDescription{display:none}
+.actions{gap:7px;margin:9px 0}
+.actions button{padding:9px 12px}
+.entry{padding:12px;margin:8px 0}
+@media(max-width:760px){
+ #categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .home-grid{grid-template-columns:1fr}
+ #dashboard>.toolbar{align-items:flex-start}
+}
+@media(max-width:420px){
+ main{padding:0 10px 24px}
+ #categories button{font-size:12px;padding:9px 6px}
+ #dashboard>.toolbar .row{width:100%}
+ #dashboard>.toolbar .row button{flex:1}
+}
+
 </style></head><body><header><div class="eyebrow">VG ROBLOX</div><h1>Administration</h1><div class="sub">VG ROBLOX ITEMS · VERSION 10 · Espace privé</div></header>
 <main>
 <section id="login" class="panel" style="max-width:440px;margin:0 auto"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte administrateur.</p><form id="loginForm"><label for="username">Identifiant</label><input id="username" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><label for="accessCode">Code à six chiffres</label><input id="accessCode" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button class="primary" type="submit">Se connecter</button></form><div id="loginError" class="error"></div></section>
