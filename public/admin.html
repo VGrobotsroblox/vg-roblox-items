@@ -102,7 +102,22 @@ function renderSiteTools(host){
  const bug=node("section","entry");bug.append(node("div","entry-title","SIGNALER UN PROBLÈME"),node("p","muted","Décris le problème pour créer une tâche à traiter par le créateur."));const area=node("textarea");area.maxLength=2000;area.placeholder="Décris le problème rencontré…";bug.append(area);const send=node("button","danger","Créer la tâche");send.disabled=true;area.addEventListener("input",()=>send.disabled=area.value.trim().length<5);send.addEventListener("click",async()=>{send.disabled=true;send.textContent="Envoi…";try{const d=await api("/api/admin/tasks",{method:"POST",body:JSON.stringify({description:area.value})});area.value="";taskList.replaceChildren(node("div","pill ok","Tâche créée : "+d.task.id));await loadTasks(taskList)}catch(e){error(e.message)}finally{send.textContent="Créer la tâche";send.disabled=area.value.trim().length<5}});bug.append(send);const taskList=node("div","report");bug.append(taskList);host.append(bug);loadTasks(taskList).catch(e=>error(e.message));
  const lock=node("section","entry");lock.append(node("div","entry-title","VERROUILLAGE GÉNÉRAL"),node("p","muted","Fonction désactivée. Aucun verrouillage ne sera activé par ce panneau pour le moment."),node("span","pill","DÉSACTIVÉ"));host.append(lock);
 }
-async function loadTasks(host){const d=await api("/api/admin/tasks");host.replaceChildren();if(!d.tasks.length){host.append(node("div","muted","Aucune tâche signalée."));return}d.tasks.forEach(t=>{const e=node("article","entry task");e.append(node("div","entry-title","Tâche · "+t.status),node("div","entry-meta",new Date(t.createdAt).toLocaleString("fr-FR")),node("p","",t.description),node("div","muted","Identifiant : "+t.id));host.append(e)})}
+async function loadTasks(host){
+ const d=await api("/api/admin/tasks");host.replaceChildren();
+ if(!d.tasks.length){host.append(node("div","muted","Aucune tâche signalée."));return}
+ d.tasks.forEach(t=>{
+  const e=node("article","entry task");
+  e.append(node("div","entry-title","Tâche · "+t.status),node("div","entry-meta",new Date(t.createdAt).toLocaleString("fr-FR")),node("p","",t.description),node("div","muted","Identifiant : "+t.id));
+  const actions=node("div","actions");
+  const statuses=[["À traiter","À traiter"],["En cours","Passer en cours"],["Terminé","Marquer terminée"]];
+  statuses.filter(([status])=>status!==t.status).forEach(([status,label])=>{
+   const b=node("button",status==="Terminé"?"success":"",label);
+   b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/tasks/"+encodeURIComponent(t.id),{method:"PATCH",body:JSON.stringify({status})});await loadTasks(host)}catch(err){error(err.message);b.disabled=false}});
+   actions.append(b);
+  });
+  e.append(actions);host.append(e);
+ });
+}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await api("/api/admin/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value,accessCode:$("accessCode").value})});$("password").value="";$("accessCode").value="";await checkSession()}catch(err){$("loginError").textContent=err.message}});
 async function checkSession(){const s=await api("/api/admin/session");if(!s.authenticated){show(false);return}currentRole=s.role;document.body.classList.toggle("deputy",currentRole==="deputy");$("welcome").textContent=currentRole==="creator"?"VGrobots — créateur":"Catlovebleu — sous-chef";$("roleText").textContent=currentRole==="creator"?"Accès aux 7 catégories.":"Accès aux 6 catégories ordinaires. Gestion du site est réservée au créateur.";show(true);openCategory("free")}
 $("logout").addEventListener("click",async()=>{try{await api("/api/admin/logout",{method:"POST",body:"{}"})}finally{currentRole=null;currentCategory=null;show(false)}});
