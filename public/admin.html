@@ -91,6 +91,10 @@ async function renderCategory(){error("");const host=$("categoryBody");host.repl
     e.append(node("div","entry-meta","ID : "+x.id+" · "+price+" · Créateur : "+(x.creator||"Non indiqué")+(x.deadline?" · Offre limitée":"")));
     e.append(node("span","pill "+(x.adminHidden?"no":"ok"),x.adminHidden?"Masqué dans l’administration":"Visible dans l’administration"));
     if(x.adminNote)e.append(node("div","entry-meta","Note admin : "+x.adminNote));
+    const noteInput=node("input");noteInput.value=x.adminNote||"";noteInput.maxLength=300;noteInput.placeholder="Note interne (facultative)";
+    const saveNote=node("button","","Enregistrer la note");
+    saveNote.addEventListener("click",async()=>{saveNote.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({note:noteInput.value})});await renderCategory()}catch(err){error(err.message);saveNote.disabled=false}});
+    e.append(noteInput,saveNote);
     const link=node("a","","Voir sur Roblox ↗");link.href=x.url||("https://www.roblox.com/catalog/"+x.id);link.target="_blank";link.rel="noopener";e.append(link);
     const toggle=node("button",x.adminHidden?"success":"danger",x.adminHidden?"Réafficher dans l’administration":"Masquer dans l’administration");
     toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({hidden:!x.adminHidden})});await renderCategory()}catch(err){error(err.message);toggle.disabled=false}});
