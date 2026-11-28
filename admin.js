@@ -197,9 +197,26 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
 
     let catalog = null;
     if (typeof getCatalogStatus === "function") catalog = getCatalogStatus();
+    const catalogItems = typeof getCatalogItems === "function" ? getCatalogItems() : [];
+    const catalogChecks = Array.isArray(catalogItems) ? catalogItems.map(item => {
+      const issues = [];
+      if (!Number.isSafeInteger(Number(item.id)) || Number(item.id) <= 0) issues.push("identifiant Roblox invalide");
+      if (!String(item.name || "").trim()) issues.push("nom manquant");
+      let officialUrl = false;
+      try {
+        const parsed = new URL(String(item.url || ""));
+        officialUrl = parsed.protocol === "https:" && (parsed.hostname === "roblox.com" || parsed.hostname === "www.roblox.com");
+      } catch (_) {}
+      if (!officialUrl) issues.push("lien officiel Roblox absent ou invalide");
+      if (item.creator !== "Roblox" || item.creatorHasVerifiedBadge !== true) issues.push("créateur Roblox vérifié non confirmé");
+      if (item.price != null && (!Number.isFinite(Number(item.price)) || Number(item.price) < 0)) issues.push("prix invalide");
+      return { id: item.id, name: item.name, ok: issues.length === 0, findings: issues };
+    }) : [];
+    const invalidCatalogItems = catalogChecks.filter(item => !item.ok);
     if (catalogError) findings.push({ section: "Objets gratuits et payants", details: [catalogError] });
     else if (!catalog || !catalog.updatedAt) findings.push({ section: "Objets gratuits et payants", details: ["Aucune donnée de catalogue disponible pour contrôler les objets."] });
     else if (catalog.error) findings.push({ section: "Objets gratuits et payants", details: [catalog.error] });
+    if (invalidCatalogItems.length) findings.push({ section: "Contrôle des objets du catalogue", count: invalidCatalogItems.length, details: invalidCatalogItems });
 
     // Aucun référentiel de codes de jeux n'est branché au serveur à ce stade :
     // le rapport le signale au lieu de prétendre que les codes ont été vérifiés.
@@ -212,7 +229,8 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       totals: {
         events: eventRewards.length,
         eventsNeedingReview: eventIssues.length,
-        catalogItems: catalog?.itemCount ?? null,
+        catalogItems: catalog?.itemCount ?? (Array.isArray(catalogItems) ? catalogItems.length : null),
+        catalogItemsNeedingReview: invalidCatalogItems.length,
         findings: findings.length
       },
       findings
