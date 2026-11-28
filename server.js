@@ -11,7 +11,7 @@ const CACHE_TTL = 10 * 60 * 1000;
 const ERROR_COOLDOWN = 10 * 60 * 1000;
 async function searchCatalog(extraParams = {}) {
   const params = new URLSearchParams({ Category: "1", Limit: "30", SortType: "3", ...extraParams });
-  const response = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json", "User-Agent": "VG-ROBLOX-ITEMS/1.0" } });
+  const response = await fetch(API + "?" + params.toString(), { headers: { Accept: "application/json", "User-Agent": "VG-ROBLOX-ITEMS/1.0" }, signal: AbortSignal.timeout(12000) });
   if (response.status === 429) throw new Error("Roblox limite temporairement les demandes (HTTP 429).");
   if (!response.ok) throw new Error("Roblox API status " + response.status);
   const data = await response.json();
@@ -25,11 +25,11 @@ async function fetchEventGuides() {
   const queries = ["Roblox event free rewards items guide", "site:about.roblox.com/newsroom Roblox event rewards", "Roblox free UGC event items guide"];
   const results = await Promise.allSettled(queries.map(async q => {
     const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=en-US&gl=US&ceid=US:en";
-    const response = await fetch(url, { headers: { "User-Agent": "VG-ROBLOX-ITEMS/1.0" } });
+    const response = await fetch(url, { headers: { "User-Agent": "VG-ROBLOX-ITEMS/1.0" }, signal: AbortSignal.timeout(12000) });
     if (!response.ok) throw new Error("Flux de guides indisponible");
     return response.text();
   }));
-  const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&quot;/g, '" ').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&quot;/g, '"' ).replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
   const found = [];
   for (const result of results) {
     if (result.status !== "fulfilled") continue;
