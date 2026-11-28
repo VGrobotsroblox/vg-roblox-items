@@ -425,7 +425,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   app.patch("/api/admin/reports/:id", auth, (req, res) => {
     const status = req.body?.status;
     if (!["accepted", "rejected"].includes(status)) return res.status(400).json({ error: "Décision invalide." });
-    const report = reports.find(entry => entry.id === req.params.id);
+    const report = reports.find(entry => (entry.id || entry.reportId) === req.params.id);
     if (!report) return res.status(404).json({ error: "Signalement introuvable." });
     report.status = status;
     report.reviewedAt = new Date().toISOString();
