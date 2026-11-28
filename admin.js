@@ -87,7 +87,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   }
 
   const attempts = new Map();
-  app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+  app.get("/admin", (_req, res) => { res.set("Cache-Control", "no-store"); res.sendFile(path.join(__dirname, "public", "admin.html")); });
   app.post("/api/admin/login", (req, res) => {
     if (!configured(res)) return;
     const ip = req.ip || "unknown";
