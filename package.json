@@ -4,7 +4,9 @@
   "private": true,
   "description": "Catalogue des objets officiels créés par Roblox",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node scripts/check-syntax.js",
+    "test:admin": "node scripts/test-admin.js"
   },
   "dependencies": {
     "express": "^4.21.2"
