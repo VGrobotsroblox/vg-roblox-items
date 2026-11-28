@@ -348,6 +348,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (!["Répertorié actif", "À vérifier", "Expiré"].includes(status)) return { error: "Statut de code invalide." };
     return { value: { game, code, reward, status } };
   }
+  app.get("/api/game-codes", (_req, res) => res.json({ codes: managedCodes.map(({ id, game, code, reward, status }) => ({ id, game, code, name: reward, status })) }));
   app.get("/api/admin/game-codes", auth, (_req, res) => res.json({ codes: managedCodes }));
   app.post("/api/admin/game-codes", auth, (req, res) => {
     const checked = validateManagedCode(req.body);
