@@ -38,7 +38,25 @@ async function renderCategory(){error("");const host=$("categoryBody");host.repl
  actionBar(host);
  if(currentAction!=="Liste"){const p=node("div","entry");p.append(node("div","entry-title",currentAction+" — "+c.name),node("p","muted","Cette action est prévue dans cette catégorie. La gestion des données correspondantes sera ajoutée dans une prochaine étape."));host.append(p);return}
  if(c.id==="events"||c.id==="reports"){try{const d=await dashboardData();if(c.id==="events")renderEntries(host,d.events||[],"event");else renderEntries(host,d.reports||[],"report")}catch(e){error(e.message)}}
- else if(c.id==="free"||c.id==="paid"){try{const d=await api("/api/admin/catalog-status");host.append(node("div","entry", "Catalogue disponible : "+(d.itemCount??0)+" objets · dernière mise à jour : "+(d.updatedAt?new Date(d.updatedAt).toLocaleString("fr-FR"):"aucune")));}catch(e){error(e.message)}}
+ else if(c.id==="free"||c.id==="paid"){
+  const refresh=node("button","success","Actualiser le catalogue");
+  refresh.addEventListener("click",async()=>{refresh.disabled=true;refresh.textContent="Actualisation…";try{await api("/api/admin/refresh",{method:"POST",body:"{}"});await renderCategory()}catch(e){error(e.message)}finally{refresh.disabled=false;refresh.textContent="Actualiser le catalogue"}});
+  host.append(refresh);
+  try{
+   const d=await api("/api/admin/catalog");
+   const items=(d.items||[]).filter(x=>c.id==="free"?(x.free||x.price===0):(!x.free&&x.price!==0));
+   host.append(node("div","muted",items.length+" objet(s) affiché(s) · dernière mise à jour : "+(d.updatedAt?new Date(d.updatedAt).toLocaleString("fr-FR"):"aucune")+(d.error?" · "+d.error:"")));
+   if(!items.length)host.append(node("div","entry","Aucun objet dans cette catégorie pour le moment."));
+   items.forEach(x=>{
+    const e=node("article","entry");
+    e.append(node("div","entry-title",x.name||"Objet sans nom"));
+    const price=x.free||x.price===0?"Gratuit":(x.price==null?"Prix non indiqué":x.price+" Robux");
+    e.append(node("div","entry-meta","ID : "+x.id+" · "+price+" · Créateur : "+(x.creator||"Non indiqué")+(x.deadline?" · Offre limitée":"")));
+    const link=node("a","","Voir sur Roblox ↗");link.href=x.url||("https://www.roblox.com/catalog/"+x.id);link.target="_blank";link.rel="noopener";e.append(link);
+    host.append(e);
+   });
+  }catch(e){error(e.message)}
+ }
  else host.append(node("div","muted","Aucun jeu ou code n'est encore connecté à cette rubrique dans cette version privée."));
 }
 function renderSiteTools(host){
