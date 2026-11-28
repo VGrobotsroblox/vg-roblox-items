@@ -8,6 +8,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   const reports = eventReports;
   const tasks = [];
   const managedGames = [];
+  const gameRatings = new Map();
   const managedCodes = [
     { id:"island-wonderland", game:"Island of Move", code:"WONDERLAND", reward:"Mystic Wings", status:"À vérifier" },
     { id:"island-sparkles2025", game:"Island of Move", code:"SPARKLES2025", reward:"Rainbow Aura Effect", status:"À vérifier" },
@@ -342,6 +343,31 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     }
     return { value: { name, description, url: url.toString() } };
   }
+  app.get("/api/games", (_req, res) => {
+    const games = managedGames.map(game => {
+      const votes = gameRatings.get(game.id) || new Map();
+      const values = [...votes.values()];
+      const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+      return { ...game, ratingAverage: Number(average.toFixed(1)), ratingCount: values.length };
+    });
+    res.set("Cache-Control", "no-store");
+    res.json({ games });
+  });
+  app.post("/api/games/:id/ratings", (req, res) => {
+    const game = managedGames.find(entry => entry.id === req.params.id);
+    if (!game) return res.status(404).json({ error: "Jeu introuvable." });
+    const rating = Number(req.body?.rating);
+    const voterId = String(req.body?.voterId || "");
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !/^[a-zA-Z0-9-]{16,80}$/.test(voterId)) {
+      return res.status(400).json({ error: "Note ou identifiant de vote invalide." });
+    }
+    let votes = gameRatings.get(game.id);
+    if (!votes) { votes = new Map(); gameRatings.set(game.id, votes); }
+    if (votes.has(voterId)) return res.status(409).json({ error: "Tu as déjà noté ce jeu depuis ce navigateur." });
+    votes.set(voterId, rating);
+    const values = [...votes.values()];
+    res.status(201).json({ ok: true, ratingAverage: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1)), ratingCount: values.length });
+  });
   app.get("/api/admin/games", auth, (_req, res) => res.json({ games: managedGames }));
   app.post("/api/admin/games", auth, (req, res) => {
     const checked = validateManagedGame(req.body);

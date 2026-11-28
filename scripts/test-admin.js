@@ -139,6 +139,17 @@ async function main() {
     }), creatorCookie);
     data = await expectStatus(response, 201, "Ajout jeu");
     const gameId = data.game.id;
+    let publicGames = await (await request("/api/games")).json();
+    assert.equal(publicGames.games.length, 1, "Le jeu ajouté doit être visible publiquement");
+    assert.equal(publicGames.games[0].name, "Jeu test");
+    response = await request("/api/games/" + gameId + "/ratings", send("POST", { rating: 5, voterId: "test-voter-id-000001" }));
+    data = await expectStatus(response, 201, "Notation publique du jeu");
+    assert.equal(data.ratingAverage, 5);
+    assert.equal(data.ratingCount, 1);
+    response = await request("/api/games/" + gameId + "/ratings", send("POST", { rating: 4, voterId: "test-voter-id-000001" }));
+    await expectStatus(response, 409, "Deuxième vote depuis le même navigateur refusé");
+    response = await request("/api/games/" + gameId + "/ratings", send("POST", { rating: 6, voterId: "test-voter-id-000002" }));
+    await expectStatus(response, 400, "Note supérieure à 5 refusée");
     response = await request("/api/admin/games/" + gameId, send("PUT", {
       name: "Jeu test modifié", url: "https://www.roblox.com/games/123/test", description: "Modifié"
     }), creatorCookie);
