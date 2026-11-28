@@ -4,6 +4,7 @@ const path = require("path");
 module.exports = function registerAdmin(app, eventRewards, eventReports, options = {}) {
   const refreshCatalog = options.refreshCatalog;
   const getCatalogStatus = options.getCatalogStatus;
+  const getCatalogItems = options.getCatalogItems;
   const reports = eventReports;
   const tasks = [];
   for (const item of eventRewards) {
@@ -124,6 +125,16 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (typeof getCatalogStatus !== "function") return res.status(503).json({ error: "Statut du catalogue indisponible." });
     res.json(getCatalogStatus());
   });
+  app.get("/api/admin/catalog", auth, (_req, res) => {
+    if (typeof getCatalogItems !== "function") return res.status(503).json({ error: "Liste du catalogue indisponible." });
+    const items = getCatalogItems();
+    res.json({
+      updatedAt: getCatalogStatus?.().updatedAt || null,
+      error: getCatalogStatus?.().error || null,
+      items: Array.isArray(items) ? items : []
+    });
+  });
+
   app.post("/api/admin/refresh", auth, async (_req, res) => {
     if (typeof refreshCatalog !== "function") return res.status(503).json({ error: "Actualisation administrateur indisponible." });
     try {
