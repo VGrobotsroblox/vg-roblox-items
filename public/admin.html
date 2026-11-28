@@ -69,11 +69,8 @@ function renderEventManager(host){
 }
 async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
  if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
- actionBar(host);
- if(currentAction!=="Liste"){
-  if(c.id==="events"){renderEventManager(host);return}
-  const p=node("div","entry");p.append(node("div","entry-title",currentAction+" — "+c.name),node("p","muted","Cette action sera connectée dans une prochaine étape."));host.append(p);return
- }
+ if(c.id==="events") actionBar(host);
+ if(currentAction!=="Liste" && c.id==="events"){renderEventManager(host);return}
  if(c.id==="events"||c.id==="reports"){try{const d=await dashboardData();if(c.id==="events")renderEntries(host,d.events||[],"event");else renderEntries(host,d.reports||[],"report")}catch(e){error(e.message)}}
  else if(c.id==="free"||c.id==="paid"){
   const refresh=node("button","success","Actualiser le catalogue");
