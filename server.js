@@ -39,7 +39,7 @@ async function fetchEventGuides() {
       const title = field("title"), link = field("link"), pubDate = field("pubDate");
       const sm = xml.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
       const source = sm ? decode(sm[1].trim()) : "Guide Roblox";
-      if (title && link && /roblox/i.test(title) && /event|free|reward|ugc|item/i.test(title)) found.push({ title, link, source, pubDate });
+      if (title && link && /event|free|reward|ugc|item|événement|gratuit|récompense/i.test(title)) found.push({ title, link, source, pubDate });
     }
   }
   return [...new Map(found.map(x => [x.title + x.link, x])).values()].slice(0, 15);
