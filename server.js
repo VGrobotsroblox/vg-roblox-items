@@ -59,82 +59,11 @@ app.get("/api/items", async (_req, res) => {
   catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
 });
 
-const cuteCache = { items: [], updatedAt: 0 };
-let cuteLastError = null;
-let cuteLastAttempt = 0;
-let cuteRefreshPromise = null;
-const CUTE_KEYWORDS = ["cat","bunny","puppy","bear","frog","duck","hamster","penguin","panda","fox","capybara","koala"];
-const ANIMAL_NAME = /cat|kitty|kitten|bunny|rabbit|hare|puppy|dog|pup|bear|teddy|frog|duck|hamster|penguin|panda|fox|capybara|koala|axolotl|otter|raccoon|deer|cow|mouse|mice|pig|piggy|chicken|chick|bird|owl|bee|butterfly|shark|dolphin|whale|seal|turtle|tortoise|dragon|dinosaur|unicorn|sheep|goat|horse|pony|wolf|squirrel|hedgehog|snail|crab|octopus|fish|kitty/i;
-async function searchCuteItems() {
-  const found = new Map();
-  for (const keyword of CUTE_KEYWORDS) {
-    const params = new URLSearchParams({
-      Category: "1",
-      Subcategory: "19",
-      Limit: "30",
-      SortType: "1",
-      Keyword: keyword
-    });
-    try {
-      const response = await fetch(API + "?" + params.toString(), {
-        headers: { Accept: "application/json", "User-Agent": "VG-ROBLOX-ITEMS/1.0" },
-        signal: AbortSignal.timeout(9000)
-      });
-      if (!response.ok) {
-        console.warn("[MIGNONS] Recherche", keyword, "HTTP", response.status);
-        continue;
-      }
-      const data = await response.json();
-      for (const x of (data.data || [])) {
-        const id = Number(x.id);
-        const name = x.name || "Objet sans nom";
-        if (!Number.isFinite(id) || found.has(id) || !ANIMAL_NAME.test(name)) continue;
-        const price = x.price == null ? null : Number(x.price);
-        found.set(id, {
-          id, name, price,
-          free: price === 0 || String(x.priceStatus || "").toLowerCase() === "free",
-          creator: x.creatorName || "Créateur non indiqué",
-          creatorTargetId: Number(x.creatorTargetId),
-          creatorType: x.creatorType || "",
-          creatorHasVerifiedBadge: x.creatorHasVerifiedBadge === true,
-          deadline: x.offSaleDeadline || null,
-          image: "https://www.roblox.com/asset-thumbnail/image?assetId=" + id + "&width=420&height=420&format=png",
-          url: "https://www.roblox.com/catalog/" + id
-        });
-        if (found.size >= 20) break;
-      }
-    } catch (error) {
-      console.warn("[MIGNONS] Recherche", keyword, "impossible :", error.message);
-    }
-    if (found.size >= 20) break;
-  }
-  return [...found.values()].slice(0, 20);
-}
-app.get("/api/cute-items", async (_req, res) => {
-  const now = Date.now();
-  if (cuteCache.updatedAt && now - cuteCache.updatedAt < CACHE_TTL) {
-    return res.json({ items: cuteCache.items, updatedAt: cuteCache.updatedAt, error: null });
-  }
-  if (cuteLastError && now - cuteLastAttempt < ERROR_COOLDOWN) {
-    return res.json({ items: cuteCache.items, updatedAt: cuteCache.updatedAt, error: cuteLastError });
-  }
-  if (!cuteRefreshPromise) {
-    cuteLastAttempt = now;
-    cuteRefreshPromise = searchCuteItems().then(items => {
-      cuteCache.items = items;
-      cuteCache.updatedAt = Date.now();
-      cuteLastError = items.length < 20
-        ? "Roblox n’a retourné que " + items.length + " objets animaux correspondants pour le moment."
-        : null;
-      return items;
-    }).catch(error => {
-      cuteLastError = error.message || "Recherche des objets animaux indisponible.";
-      console.error("[MIGNONS]", cuteLastError);
-      return cuteCache.items;
-    }).finally(() => { cuteRefreshPromise = null; });
-  }
-  const items = await cuteRefreshPromise;
-  res.json({ items, updatedAt: cuteCache.updatedAt, error: cuteLastError });
+const cuteCache = { items: [{"id":11389441,"name":"Cute Kitty","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=11389441&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/11389441"},{"id":18876224761,"name":"Holdable Kawaii Cutesy Bunny Plushie","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=18876224761&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/18876224761"},{"id":5703030397,"name":"Cute Kitty Bandage","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=5703030397&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/5703030397"},{"id":6279540141,"name":"Cute Frog Beanie","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=6279540141&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/6279540141"},{"id":5620284370,"name":"Cutest Bunny Ears","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=5620284370&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/5620284370"},{"id":6377689712,"name":"Cute Lil' Black Goth Bunny Hood","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=6377689712&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/6377689712"},{"id":13989741745,"name":"Cute Kawaii Puppy Face Filter","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=13989741745&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/13989741745"},{"id":17164759881,"name":"Kawaii Pink Monkey Ear Headband","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=17164759881&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/17164759881"},{"id":5197156267,"name":"Cutesy Bear Hood","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=5197156267&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/5197156267"},{"id":7028693099,"name":"Pekin Duck Mask","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=7028693099&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/7028693099"},{"id":9057403727,"name":"Green Frog-Toad Head","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=9057403727&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/9057403727"},{"id":108993579885343,"name":"Cute Calico Kitty Hat","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=108993579885343&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/108993579885343"},{"id":95139281004266,"name":"White Easter Bunny Ears","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=95139281004266&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/95139281004266"},{"id":92823129302104,"name":"Cartoon Puppy Mask","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=92823129302104&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/92823129302104"},{"id":93307693770439,"name":"Cute Siamese Kitty Hat","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=93307693770439&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/93307693770439"},{"id":133239018488296,"name":"Panda Bucket Hat","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=133239018488296&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/133239018488296"},{"id":109080905688292,"name":"Cute Kitty Cat Ushanka Red/White","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=109080905688292&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/109080905688292"},{"id":110604549111380,"name":"Cute Kitty Cat Ushanka Pink/White","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=110604549111380&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/110604549111380"},{"id":82501002772511,"name":"Adorable Ducky Summer Set","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=82501002772511&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/82501002772511"},{"id":7104069343,"name":"Black Rabbit Bag","price":null,"free":false,"creator":"","image":"https://www.roblox.com/asset-thumbnail/image?assetId=7104069343&width=420&height=420&format=png","url":"https://www.roblox.com/catalog/7104069343"}], updatedAt: Date.now() };
+// Sélection fixe de 20 accessoires animaux répertoriés dans le catalogue Roblox.
+// Les prix et noms de créateurs ne sont pas inventés : la fiche Roblox donne les informations à jour.
+app.get("/api/cute-items", (_req, res) => {
+  res.json({ items: cuteCache.items, updatedAt: cuteCache.updatedAt, error: null });
 });
 
 const eventRewards = [
