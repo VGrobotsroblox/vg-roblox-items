@@ -172,7 +172,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     const name = String(body?.name || "").trim();
     const category = String(body?.category || "");
     const price = Number(body?.price);
-    if (!/^\\d{1,20}$/.test(id) || Number(id) <= 0) return { error: "L’identifiant Roblox doit être un nombre positif." };
+    if (!/^\d{1,20}$/.test(id) || Number(id) <= 0) return { error: "L’identifiant Roblox doit être un nombre positif." };
     if (name.length < 2 || name.length > 120) return { error: "Le nom doit contenir entre 2 et 120 caractères." };
     if (!["free", "paid"].includes(category)) return { error: "Catégorie invalide." };
     if (!Number.isInteger(price) || price < 0 || price > 10000000) return { error: "Le prix doit être un nombre entier valide." };
