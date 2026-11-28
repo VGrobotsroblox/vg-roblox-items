@@ -42,12 +42,11 @@ function renderData(data,stale=false){
  $("community").replaceChildren();
  if(community.length){community.forEach(x=>$("community").append(makeCard(x)))}
  else if(guides.length){
-  const note=document.createElement("div");note.className="empty";note.textContent="Aucun objet communautaire confirmé par le catalogue pour le moment. Voici des guides qui recensent des récompenses d événements à vérifier :";$("community").append(note);
-  guides.slice(0,8).forEach(g=>$("community").append(makeGuide(g)));
+  const note=document.createElement("div");note.className="empty";note.textContent="Aucun objet communautaire confirmé par le catalogue pour le moment. Consulte les guides d événements juste en dessous pour vérifier les récompenses disponibles.";$("community").append(note);
  }else{
   const e=document.createElement("div");e.className="empty";e.textContent=stale?"Aucun résultat enregistré pour cette rubrique.":"Aucun objet ni guide d événement reçu pour le moment.";$("community").append(e);
  }
- $("paidCount").textContent=paid.length;$("freeCount").textContent=free.length;$("communityCount").textContent=community.length||guides.length;
+ $("paidCount").textContent=paid.length;$("freeCount").textContent=free.length;$("communityCount").textContent=community.length;
  $("guides").replaceChildren();
  if(!guides.length){const e=document.createElement("div");e.className="empty";e.textContent="Aucun guide enregistré pour le moment.";$("guides").append(e)}
  else guides.forEach(g=>$("guides").append(makeGuide(g)));
