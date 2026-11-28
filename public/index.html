@@ -110,26 +110,12 @@ function renderEvents(events){
  });
  sortOwnedEvents(host);
 }
-const GAME_REWARDS=[
- {id:"island-wonderland",game:"Island of Move",name:"Mystic Wings",code:"WONDERLAND",status:"À vérifier"},
- {id:"island-sparkles2025",game:"Island of Move",name:"Rainbow Aura Effect",code:"SPARKLES2025",status:"À vérifier"},
- {id:"island-highscore",game:"Island of Move",name:"Winner’s Wave Emote",code:"HIGHSCORE",status:"À vérifier"},
- {id:"island-moveit2025",game:"Island of Move",name:"Cardio Crank Animation Pack",code:"MOVEIT2025",status:"À vérifier"},
- {id:"island-victoryrun",game:"Island of Move",name:"Build It Backpack",code:"VICTORYRUN",status:"À vérifier"},
- {id:"island-diy",game:"Island of Move",name:"Kinetic Staff",code:"DIY",status:"Répertorié actif"},
- {id:"island-getmoving",game:"Island of Move",name:"Speedy Shades",code:"GETMOVING",status:"Répertorié actif"},
- {id:"island-settingthestage",game:"Island of Move",name:"Build It Backpack",code:"SETTINGTHESTAGE",status:"Répertorié actif"},
- {id:"island-strikeapose",game:"Island of Move",name:"Hustle Hat",code:"STRIKEAPOSE",status:"Répertorié actif"},
- {id:"island-victorylap",game:"Island of Move",name:"Cardio Cans",code:"VICTORYLAP",status:"Répertorié actif"},
- {id:"island-worldalive",game:"Island of Move",name:"Crystalline Companion",code:"WORLDALIVE",status:"Répertorié actif"},
- {id:"mansion-boardwalk",game:"Mansion of Wonder",name:"Ring of Flames",code:"BOARDWALK",status:"Répertorié actif"},
- {id:"mansion-fxartist",game:"Mansion of Wonder",name:"Artist Backpack",code:"FXARTIST",status:"Répertorié actif"},
- {id:"mansion-glimmer",game:"Mansion of Wonder",name:"Head Slime",code:"GLIMMER",status:"Répertorié actif"},
- {id:"mansion-particlewizard",game:"Mansion of Wonder",name:"Tomes of the Magus",code:"PARTICLEWIZARD",status:"Répertorié actif"},
- {id:"mansion-thingsgoboom",game:"Mansion of Wonder",name:"Ghastly Aura",code:"THINGSGOBOOM",status:"Répertorié actif"}
-];
-function renderGameRewards(){
+let GAME_REWARDS=[];
+async function renderGameRewards(){
  const host=$("gameRewards");host.replaceChildren();
+ try{
+  const response=await fetch("/api/game-codes");if(!response.ok)throw new Error("Chargement impossible");
+  const payload=await response.json();GAME_REWARDS=payload.codes||[];
  $("gameCodeCount").textContent=[...new Set(GAME_REWARDS.map(item=>item.game))].length+" jeux";
  const wrap=document.createElement("div");wrap.className="game-table-wrap";
  const table=document.createElement("table");table.className="game-code-table";
@@ -153,6 +139,7 @@ function renderGameRewards(){
  const copyAll=document.createElement("button");copyAll.type="button";copyAll.className="copy-all-games";copyAll.textContent="Copier tous les codes";
  copyAll.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(GAME_REWARDS.map(item=>item.game+" : "+item.code).join("\n"));copyAll.textContent="Tous les codes copiés !"}catch(_){copyAll.textContent="Copie indisponible"}});
  host.append(wrap,copyAll);
+ }catch(error){host.textContent="Les codes de jeux sont momentanément indisponibles."}
 }
 renderGameRewards();
 async function loadEvents(){
