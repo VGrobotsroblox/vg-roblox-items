@@ -40,7 +40,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   }
   function configured(res) {
     const accounts = getAdminAccounts();
-    if (accounts.length < 2 || !process.env.SESSION_SECRET) {
+    if (accounts.length < 2 || new Set(accounts.map(account => account.username)).size !== 2 || !process.env.SESSION_SECRET) {
       res.status(503).json({ error: "Les deux comptes administrateur et le secret de session doivent être configurés dans Render." });
       return false;
     }
