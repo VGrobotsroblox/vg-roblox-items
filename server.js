@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const app = express();
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "10kb" }));
 const PORT = process.env.PORT || 3000;
 const API = "https://catalog.roblox.com/v1/search/items/details";
