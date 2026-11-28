@@ -8,7 +8,24 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   const reports = eventReports;
   const tasks = [];
   const managedGames = [];
-  const managedCodes = [];
+  const managedCodes = [
+    { id:"island-wonderland", game:"Island of Move", code:"WONDERLAND", reward:"Mystic Wings", status:"À vérifier" },
+    { id:"island-sparkles2025", game:"Island of Move", code:"SPARKLES2025", reward:"Rainbow Aura Effect", status:"À vérifier" },
+    { id:"island-highscore", game:"Island of Move", code:"HIGHSCORE", reward:"Winner’s Wave Emote", status:"À vérifier" },
+    { id:"island-moveit2025", game:"Island of Move", code:"MOVEIT2025", reward:"Cardio Crank Animation Pack", status:"À vérifier" },
+    { id:"island-victoryrun", game:"Island of Move", code:"VICTORYRUN", reward:"Build It Backpack", status:"À vérifier" },
+    { id:"island-diy", game:"Island of Move", code:"DIY", reward:"Kinetic Staff", status:"Répertorié actif" },
+    { id:"island-getmoving", game:"Island of Move", code:"GETMOVING", reward:"Speedy Shades", status:"Répertorié actif" },
+    { id:"island-settingthestage", game:"Island of Move", code:"SETTINGTHESTAGE", reward:"Build It Backpack", status:"Répertorié actif" },
+    { id:"island-strikeapose", game:"Island of Move", code:"STRIKEAPOSE", reward:"Hustle Hat", status:"Répertorié actif" },
+    { id:"island-victorylap", game:"Island of Move", code:"VICTORYLAP", reward:"Cardio Cans", status:"Répertorié actif" },
+    { id:"island-worldalive", game:"Island of Move", code:"WORLDALIVE", reward:"Crystalline Companion", status:"Répertorié actif" },
+    { id:"mansion-boardwalk", game:"Mansion of Wonder", code:"BOARDWALK", reward:"Ring of Flames", status:"Répertorié actif" },
+    { id:"mansion-fxartist", game:"Mansion of Wonder", code:"FXARTIST", reward:"Artist Backpack", status:"Répertorié actif" },
+    { id:"mansion-glimmer", game:"Mansion of Wonder", code:"GLIMMER", reward:"Head Slime", status:"Répertorié actif" },
+    { id:"mansion-particlewizard", game:"Mansion of Wonder", code:"PARTICLEWIZARD", reward:"Tomes of the Magus", status:"Répertorié actif" },
+    { id:"mansion-thingsgoboom", game:"Mansion of Wonder", code:"THINGSGOBOOM", reward:"Ghastly Aura", status:"Répertorié actif" }
+  ];
   // Surcharges d’affichage réservées à l’administration ; elles ne modifient pas le catalogue public Roblox.
   const catalogOverrides = new Map();
   for (const item of eventRewards) {
@@ -221,9 +238,23 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     else if (catalog.error) findings.push({ section: "Objets gratuits et payants", details: [catalog.error] });
     if (invalidCatalogItems.length) findings.push({ section: "Contrôle des objets du catalogue", count: invalidCatalogItems.length, details: invalidCatalogItems });
 
-    // Aucun référentiel de codes de jeux n'est branché au serveur à ce stade :
-    // le rapport le signale au lieu de prétendre que les codes ont été vérifiés.
-    findings.push({ section: "Codes de jeux", details: ["Contrôle automatique impossible : aucun référentiel de codes n'est connecté à cette version privée. Vérification manuelle nécessaire."] });
+    const duplicateCodes = new Set();
+    const seenCodes = new Set();
+    const codeChecks = managedCodes.map(item => {
+      const issues = [];
+      const normalized = item.code.trim().toUpperCase();
+      if (!item.game.trim()) issues.push("jeu manquant");
+      if (!normalized) issues.push("code manquant");
+      if (!item.reward.trim()) issues.push("récompense manquante");
+      if (seenCodes.has(normalized)) { issues.push("code en doublon"); duplicateCodes.add(normalized); }
+      seenCodes.add(normalized);
+      if (item.status === "À vérifier") issues.push("statut à confirmer manuellement");
+      return { id: item.id, game: item.game, code: item.code, ok: issues.length === 0, findings: issues };
+    });
+    const codeIssues = codeChecks.filter(item => !item.ok);
+    if (codeIssues.length) findings.push({ section: "Codes de jeux", count: codeIssues.length, details: codeIssues });
+    const gameIssues = managedGames.filter(item => !item.name.trim() || !item.url).map(item => ({ id: item.id, name: item.name, findings: ["informations du jeu incomplètes"] }));
+    if (gameIssues.length) findings.push({ section: "Jeux", count: gameIssues.length, details: gameIssues });
     const report = {
       checkedAt,
       catalogRefresh,
