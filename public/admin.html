@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration — VG ROBLOX ITEMS</title>
+<style>
+:root{color-scheme:dark;--line:#34445d;--muted:#aab8ca;--accent:#e64b55;--accent2:#8d2632}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#25202a,#090c13 65%);color:#f5f7fb;font-family:Arial,sans-serif}body.deputy{background:radial-gradient(ellipse at top,#173b58,#101a2d 68%);--accent:#58b9ed;--accent2:#e8c34d;--line:#35526a}header{text-align:center;padding:24px 16px;border-bottom:1px solid var(--line)}.eyebrow{letter-spacing:4px;color:#aab8ca;font-size:12px;font-weight:bold}h1{margin:9px 0;font-size:clamp(25px,5vw,38px)}.sub,.muted{color:var(--muted);font-size:13px;line-height:1.5}main{max-width:1120px;margin:26px auto;padding:0 16px 50px}.panel{background:linear-gradient(180deg,#1b2638,#111a29);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:16px}body.deputy .panel{background:linear-gradient(180deg,#18334a,#122336)}h2{font-size:19px;margin:0 0 14px}label{display:block;color:#c5d2e3;font-size:13px;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1526;color:white;font-size:15px}textarea{min-height:100px;resize:vertical}button{border:1px solid var(--line);background:#26374f;color:white;padding:10px 14px;border-radius:10px;font-weight:bold;cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{width:100%;margin-top:16px;padding:13px;background:var(--accent2)}.danger{background:#48252d;border-color:#80505b}.success{background:#173d35;border-color:#327b65}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hidden{display:none!important}.error{color:#ffaaaa;margin-top:12px;font-size:13px}.muted{margin:6px 0}.nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}.nav button{text-align:left;min-height:64px;background:#1a2638}.nav button.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#293347}.nav small{display:block;color:var(--muted);font-weight:normal;margin-top:5px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.actions button.active{background:var(--accent2);border-color:var(--accent)}.entry{padding:13px;background:#0b1526;border:1px solid var(--line);border-radius:12px;margin:9px 0}.entry-title{font-weight:bold;font-size:15px}.entry-meta{color:var(--muted);font-size:12px;margin:5px 0;line-height:1.5}.pill{display:inline-block;font-size:11px;padding:5px 8px;border-radius:8px;background:#493a19;color:#ffdf91}.pill.ok{background:#173d35;color:#8ef0c7}.pill.no{background:#40252d;color:#ffb1b1}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.check{display:flex;align-items:center;gap:8px}.check input{width:18px;height:18px;accent-color:#57e0aa}.report{margin-top:8px}.report pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080e18;border:1px solid var(--line);padding:12px;border-radius:10px;font-size:12px;line-height:1.5}.task{border-left:3px solid var(--accent);padding-left:12px}@media(max-width:600px){main{margin-top:16px}.panel{padding:14px}}\n</style></head><body><header><div class="eyebrow">VG ROBLOX</div><h1>Administration</h1><div class="sub">VG ROBLOX ITEMS · Espace privé</div></header>
+<main>
+<section id="login" class="panel" style="max-width:440px;margin:0 auto"><h2>Connexion administrateur</h2><p class="muted">Connecte-toi avec ton compte administrateur.</p><form id="loginForm"><label for="username">Identifiant</label><input id="username" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><label for="accessCode">Code à six chiffres</label><input id="accessCode" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button class="primary" type="submit">Se connecter</button></form><div id="loginError" class="error"></div></section>
+<section id="dashboard" class="hidden">
+ <div class="panel toolbar"><div><h2 id="welcome" style="margin:0">Tableau de bord</h2><div id="roleText" class="muted"></div></div><button id="logout" class="danger">Déconnexion</button></div>
+ <nav id="categories" class="nav"></nav>
+ <section id="categoryPanel" class="panel"><div class="toolbar"><div><h2 id="categoryTitle"></h2><div id="categoryDescription" class="muted"></div></div><button id="home">Accueil</button></div><div id="categoryBody"></div></section>
+ <div id="globalError" class="error"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let currentRole=null,currentCategory=null,currentAction="Liste";
+const categories=[
+ {id:"free",name:"Objets gratuits",description:"Catalogue des objets Roblox gratuits."},
+ {id:"paid",name:"Objets payants",description:"Catalogue des objets Roblox payants."},
+ {id:"events",name:"Événements",description:"Récompenses et vérification des événements."},
+ {id:"codes",name:"Codes de jeux",description:"Codes et récompenses des jeux."},
+ {id:"games",name:"Jeux",description:"Jeux proposés pour être testés."},
+ {id:"reports",name:"Signalements",description:"Signalements envoyés par les visiteurs."},
+ {id:"site",name:"Gestion du site",description:"Contrôle intégral et signalement de problèmes. Réservé au créateur."}
+];
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});let d={};try{d=await r.json()}catch(_){}if(!r.ok)throw new Error(d.error||"Erreur.");return d}
+function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function show(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on)}
+function error(s){$("globalError").textContent=s||""}
+function allowedCategories(){return currentRole==="creator"?categories:categories.filter(c=>c.id!=="site")}
+function renderNav(){const host=$("categories");host.replaceChildren();allowedCategories().forEach(c=>{const b=node("button",currentCategory===c.id?"active":"",c.name);b.append(node("small","",c.description));b.addEventListener("click",()=>openCategory(c.id));host.append(b)})}
+function openCategory(id){if(id==="site"&&currentRole!=="creator")return;currentCategory=id;currentAction="Liste";renderNav();renderCategory()}
+function actionBar(host){const bar=node("div","actions");["Liste","Ajouter","Modifier","Retirer"].forEach(a=>{const b=node("button",currentAction===a?"active":"",a);b.addEventListener("click",()=>{currentAction=a;renderCategory()});bar.append(b)});host.append(bar)}
+async function dashboardData(){return api("/api/admin/dashboard")}
+function renderEntries(host,items,kind){if(!items.length){host.append(node("div","muted","Aucun élément pour le moment."));return}items.forEach(x=>{const e=node("article","entry");e.append(node("div","entry-title",x.name||x.eventName||"Sans nom"));e.append(node("div","entry-meta",kind==="event"?(x.event+" · "+x.place):("Motif : "+x.reason+" · "+(x.source||"Objet")+" · "+new Date(x.createdAt).toLocaleString("fr-FR"))));if(kind==="event"){const row=node("div","row");const label=node("label","check");const cb=node("input");cb.type="checkbox";cb.checked=!!x.verified;cb.addEventListener("change",async()=>{cb.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({verified:cb.checked})});renderCategory()}catch(err){cb.checked=!cb.checked;error(err.message)}finally{cb.disabled=false}});label.append(cb,document.createTextNode("Vérifié"));row.append(label,node("span","pill "+(x.verified?"ok":""),x.verified?"Vérifié":"À vérifier"));const a=node("a","","Ouvrir ↗");a.href=x.url;a.target="_blank";a.rel="noopener";row.append(a);e.append(row)}else{e.append(node("span","pill "+(x.status==="accepted"?"ok":x.status==="rejected"?"no":""),x.status==="accepted"?"Accepté":x.status==="rejected"?"Refusé":"En attente"));if(x.status==="pending"){const row=node("div","actions");for(const [s,t] of [["accepted","Accepter"],["rejected","Refuser"]]){const b=node("button",s==="accepted"?"success":"danger",t);b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/reports/"+(x.id||x.reportId),{method:"PATCH",body:JSON.stringify({status:s})});renderCategory()}catch(err){error(err.message);b.disabled=false}});row.append(b)}e.append(row)}}host.append(e)})}
+function renderEventManager(host){
+ const events=[];
+ const load=async()=>{const d=await dashboardData();events.splice(0,events.length,...(d.events||[]));return events};
+ const title=currentAction==="Ajouter"?"Ajouter un événement":currentAction==="Modifier"?"Modifier un événement":"Retirer un événement";
+ const panel=node("section","entry");panel.append(node("div","entry-title",title));
+ load().then(items=>{
+  if(currentAction!=="Ajouter"&&!items.length){panel.append(node("p","muted","Aucun événement à gérer."));host.append(panel);return}
+  let selected=items[0]||null;
+  if(currentAction!=="Ajouter"){
+   const label=node("label","","Choisir un événement");
+   const select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";select.style.background="#0b1526";select.style.color="white";select.style.border="1px solid var(--line)";
+   items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||"Sans nom")+" — "+(item.event||"");select.append(option)});
+   select.addEventListener("change",()=>{selected=items.find(item=>item.id===select.value)||null;if(currentAction==="Modifier")fill(selected)});
+   panel.append(label,select);
+  }
+  if(currentAction==="Retirer"){
+   const info=node("p","muted","La suppression retire cet événement de la liste en mémoire du serveur.");
+   const remove=node("button","danger","Confirmer la suppression");
+   remove.addEventListener("click",async()=>{remove.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(selected.id),{method:"DELETE"});currentAction="Liste";await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
+   panel.append(info,remove);host.append(panel);return;
+  }
+  const fields=[
+   ["event","Nom de l'événement"],["name","Nom de la récompense"],["place","Lieu et conditions d'obtention"],["endDate","Date de fin (AAAA-MM-JJ)"],["url","Lien officiel Roblox"]
+  ];
+  const inputs={};
+  const form=node("form","");
+  fields.forEach(([key,labelText])=>{const label=node("label","",labelText);const input=key==="place"?document.createElement("textarea"):document.createElement("input");input.name=key;input.required=true;if(key==="endDate")input.placeholder="2026-12-31";if(key==="url")input.type="url";if(key==="place")input.maxLength=500;else input.maxLength=key==="event"?100:key==="name"?120:300;inputs[key]=input;form.append(label,input)});
+  function fill(item){if(!item)return;fields.forEach(([key])=>{inputs[key].value=item[key]||""})}
+  if(currentAction==="Modifier")fill(selected);
+  const save=node("button","success",currentAction==="Ajouter"?"Ajouter l'événement":"Enregistrer les modifications");save.type="submit";form.append(save);
+  form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());try{await api(currentAction==="Ajouter"?"/api/admin/events":"/api/admin/events/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(err){error(err.message);save.disabled=false}});
+  panel.append(form);host.append(panel);
+ }).catch(e=>error(e.message));
+}
+async function renderManagedRecords(host,kind){
+ const isGame=kind==="games";
+ const endpoint=isGame?"/api/admin/games":"/api/admin/game-codes";
+ const singular=isGame?"jeu":"code";
+ const fields=isGame?[["name","Nom du jeu"],["url","Lien officiel Roblox"],["description","Description"]]:[["game","Nom du jeu"],["code","Code"],["reward","Récompense"]];
+ let records=[];
+ try{const data=await api(endpoint);records=isGame?(data.games||[]):(data.codes||[])}catch(e){error(e.message);return}
+ const renderList=()=>{
+  host.replaceChildren();
+  const bar=node("div","actions");
+  [["Liste","Liste"],["Ajouter","Ajouter"],["Modifier","Modifier"],["Retirer","Retirer"]].forEach(([value,label])=>{const b=node("button",currentAction===value?"active":"",label);b.addEventListener("click",()=>{currentAction=value;renderCategory()});bar.append(b)});
+  host.append(bar);
+  if(!records.length){host.append(node("div","muted","Aucun "+singular+" enregistré pour le moment."));return}
+  records.forEach(record=>{
+   const card=node("article","entry");
+   card.append(node("div","entry-title",isGame?record.name:record.game+" — "+record.code));
+   card.append(node("div","entry-meta",isGame?(record.description||"Aucune description"):(record.reward+" · "+record.status)));
+   if(isGame){const link=node("a","","Ouvrir le jeu ↗");link.href=record.url;link.target="_blank";link.rel="noopener";card.append(link)}
+   else card.append(node("span","pill "+(record.status==="Répertorié actif"?"ok":record.status==="Expiré"?"no":""),record.status));
+   host.append(card);
+  });
+ };
+ if(currentAction==="Liste"){renderList();return}
+ const bar=node("div","actions");const back=node("button","","← Retour à la liste");back.addEventListener("click",()=>{currentAction="Liste";renderCategory()});bar.append(back);host.append(bar);
+ const panel=node("section","entry");
+ panel.append(node("div","entry-title",currentAction+" — "+(isGame?"un jeu":"un code de jeu")));
+ let selected=null;
+ if(currentAction==="Modifier"||currentAction==="Retirer"){
+  if(!records.length){panel.append(node("p","muted","Aucun élément à gérer."));host.append(panel);return}
+  const label=node("label","","Sélectionner "+(isGame?"un jeu":"un code"));
+  const select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";select.style.background="#0b1526";select.style.color="white";select.style.border="1px solid var(--line)";
+  records.forEach(record=>{const option=document.createElement("option");option.value=record.id;option.textContent=isGame?record.name:(record.game+" — "+record.code);select.append(option)});
+  selected=records[0];select.addEventListener("change",()=>{selected=records.find(item=>item.id===select.value)||null;fields.forEach(([key])=>{if(inputs[key])inputs[key].value=selected?.[key]||""});if(statusSelect)statusSelect.value=selected?.status||"À vérifier"});
+  panel.append(label,select);
+ }
+ if(currentAction==="Retirer"){
+  const remove=node("button","danger","Confirmer la suppression");
+  remove.addEventListener("click",async()=>{if(!selected)return;remove.disabled=true;try{await api(endpoint+"/"+encodeURIComponent(selected.id),{method:"DELETE"});currentAction="Liste";await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
+  panel.append(node("p","muted","La suppression retire cet élément de la liste gérée par le panneau admin."),remove);host.append(panel);return;
+ }
+ const form=node("form","");
+ const inputs={};
+ fields.forEach(([key,labelText])=>{const label=node("label","",labelText);const input=key==="description"?document.createElement("textarea"):node("input","");input.name=key;input.required=key!=="description";input.maxLength=key==="description"?500:key==="url"?300:key==="reward"?180:120;if(key==="url"){input.type="url";input.placeholder="https://www.roblox.com/games/..."}inputs[key]=input;form.append(label,input)});
+ let statusSelect=null;
+ if(!isGame){const label=node("label","","Statut du code");statusSelect=document.createElement("select");statusSelect.style.width="100%";statusSelect.style.padding="12px";statusSelect.style.borderRadius="10px";statusSelect.style.background="#0b1526";statusSelect.style.color="white";statusSelect.style.border="1px solid var(--line)";["Répertorié actif","À vérifier","Expiré"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;statusSelect.append(option)});form.append(label,statusSelect)}
+ if(currentAction==="Modifier"&&selected){fields.forEach(([key])=>inputs[key].value=selected[key]||"");if(statusSelect)statusSelect.value=selected.status||"À vérifier"}
+ const save=node("button","success",currentAction==="Ajouter"?"Ajouter":"Enregistrer les modifications");save.type="submit";form.append(save);
+ form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());if(statusSelect)payload.status=statusSelect.value;try{await api(currentAction==="Ajouter"?endpoint:endpoint+"/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(e){error(e.message);save.disabled=false}});
+ panel.append(form);host.append(panel);
+}
+async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
+ if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
+ if(c.id==="events"){actionBar(host);if(currentAction!=="Liste"){renderEventManager(host);return}}
+ if(c.id==="games"||c.id==="codes"){await renderManagedRecords(host,c.id);return}
+ if(c.id==="events"||c.id==="reports"){try{const d=await dashboardData();if(c.id==="events")renderEntries(host,d.events||[],"event");else renderEntries(host,d.reports||[],"report")}catch(e){error(e.message)}}
+ else if(c.id==="free"||c.id==="paid"){
+  const refresh=node("button","success","Actualiser le catalogue");
+  refresh.addEventListener("click",async()=>{refresh.disabled=true;refresh.textContent="Actualisation…";try{await api("/api/admin/refresh",{method:"POST",body:"{}"});await renderCategory()}catch(e){error(e.message)}finally{refresh.disabled=false;refresh.textContent="Actualiser le catalogue"}});
+  host.append(refresh);
+  try{
+   const d=await api("/api/admin/catalog");
+   const items=(d.items||[]).filter(x=>c.id==="free"?(x.free||x.price===0):(!x.free&&x.price!==0));
+   host.append(node("div","muted",items.length+" objet(s) affiché(s) · dernière mise à jour : "+(d.updatedAt?new Date(d.updatedAt).toLocaleString("fr-FR"):"aucune")+(d.error?" · "+d.error:"")));
+   if(!items.length)host.append(node("div","entry","Aucun objet dans cette catégorie pour le moment."));
+   items.forEach(x=>{
+    const e=node("article","entry");
+    e.append(node("div","entry-title",x.name||"Objet sans nom"));
+    const price=x.free||x.price===0?"Gratuit":(x.price==null?"Prix non indiqué":x.price+" Robux");
+    e.append(node("div","entry-meta","ID : "+x.id+" · "+price+" · Créateur : "+(x.creator||"Non indiqué")+(x.deadline?" · Offre limitée":"")));
+    if(currentRole==="creator"){
+     e.append(node("span","pill "+(x.adminHidden?"no":"ok"),x.adminHidden?"Masqué dans l’administration":"Visible dans l’administration"));
+     if(x.adminNote)e.append(node("div","entry-meta","Note admin : "+x.adminNote));
+     const noteInput=node("input");noteInput.value=x.adminNote||"";noteInput.maxLength=300;noteInput.placeholder="Note interne (facultative)";
+     const saveNote=node("button","","Enregistrer la note");
+     saveNote.addEventListener("click",async()=>{saveNote.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({note:noteInput.value})});await renderCategory()}catch(err){error(err.message);saveNote.disabled=false}});
+     e.append(noteInput,saveNote);
+    }
+    const link=node("a","","Voir sur Roblox ↗");link.href=x.url||("https://www.roblox.com/catalog/"+x.id);link.target="_blank";link.rel="noopener";e.append(link);
+    if(currentRole==="creator"){
+     const toggle=node("button",x.adminHidden?"success":"danger",x.adminHidden?"Réafficher dans l’administration":"Masquer dans l’administration");
+     toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await api("/api/admin/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({hidden:!x.adminHidden})});await renderCategory()}catch(err){error(err.message);toggle.disabled=false}});
+     e.append(toggle);
+    }
+    host.append(e);
+   });
+  }catch(e){error(e.message)}
+ }
+}
+function renderSiteTools(host){
+ const audit=node("section","entry");audit.append(node("div","entry-title","CONTRÔLE INTÉGRAL DU SITE"),node("p","muted","Actualise le catalogue et contrôle les événements, les codes et les objets gratuits/payants. Les vérifications nécessitant une confirmation humaine seront indiquées comme telles."));
+ const run=node("button","success","Lancer le contrôle intégral");run.addEventListener("click",async()=>{run.disabled=true;run.textContent="Contrôle en cours…";result.replaceChildren();try{const d=await api("/api/admin/site-audit",{method:"POST",body:"{}"});result.append(node("pre","",JSON.stringify(d.report,null,2)))}catch(e){result.append(node("div","error",e.message))}finally{run.disabled=false;run.textContent="Relancer le contrôle intégral"}});audit.append(run);const result=node("div","report");audit.append(result);host.append(audit);
+ const bug=node("section","entry");bug.append(node("div","entry-title","SIGNALER UN PROBLÈME"),node("p","muted","Décris le problème pour créer une tâche à traiter par le créateur."));const area=node("textarea");area.maxLength=2000;area.placeholder="Décris le problème rencontré…";bug.append(area);const send=node("button","danger","Créer la tâche");send.disabled=true;area.addEventListener("input",()=>send.disabled=area.value.trim().length<5);send.addEventListener("click",async()=>{send.disabled=true;send.textContent="Envoi…";try{const d=await api("/api/admin/tasks",{method:"POST",body:JSON.stringify({description:area.value})});area.value="";taskList.replaceChildren(node("div","pill ok","Tâche créée : "+d.task.id));await loadTasks(taskList)}catch(e){error(e.message)}finally{send.textContent="Créer la tâche";send.disabled=area.value.trim().length<5}});bug.append(send);const taskList=node("div","report");bug.append(taskList);host.append(bug);loadTasks(taskList).catch(e=>error(e.message));
+ const lock=node("section","entry");lock.append(node("div","entry-title","VERROUILLAGE GÉNÉRAL"),node("p","muted","Fonction désactivée. Aucun verrouillage ne sera activé par ce panneau pour le moment."),node("span","pill","DÉSACTIVÉ"));host.append(lock);
+}
+async function loadTasks(host){
+ const d=await api("/api/admin/tasks");host.replaceChildren();
+ if(!d.tasks.length){host.append(node("div","muted","Aucune tâche signalée."));return}
+ d.tasks.forEach(t=>{
+  const e=node("article","entry task");
+  e.append(node("div","entry-title","Tâche · "+t.status),node("div","entry-meta",new Date(t.createdAt).toLocaleString("fr-FR")),node("p","",t.description),node("div","muted","Identifiant : "+t.id));
+  const actions=node("div","actions");
+  const statuses=[["À traiter","À traiter"],["En cours","Passer en cours"],["Terminé","Marquer terminée"]];
+  statuses.filter(([status])=>status!==t.status).forEach(([status,label])=>{
+   const b=node("button",status==="Terminé"?"success":"",label);
+   b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/tasks/"+encodeURIComponent(t.id),{method:"PATCH",body:JSON.stringify({status})});await loadTasks(host)}catch(err){error(err.message);b.disabled=false}});
+   actions.append(b);
+  });
+  e.append(actions);host.append(e);
+ });
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await api("/api/admin/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value,accessCode:$("accessCode").value})});$("password").value="";$("accessCode").value="";await checkSession()}catch(err){$("loginError").textContent=err.message}});
+async function checkSession(){const s=await api("/api/admin/session");if(!s.authenticated){show(false);return}currentRole=s.role;document.body.classList.toggle("deputy",currentRole==="deputy");$("welcome").textContent=currentRole==="creator"?"VGrobots — créateur":"Catlovebleu — sous-chef";$("roleText").textContent=currentRole==="creator"?"Accès aux 7 catégories.":"Accès aux 6 catégories ordinaires. Gestion du site est réservée au créateur.";show(true);openCategory("free")}
+$("logout").addEventListener("click",async()=>{try{await api("/api/admin/logout",{method:"POST",body:"{}"})}finally{currentRole=null;currentCategory=null;show(false)}});
+$("home").addEventListener("click",()=>{currentCategory=null;$("categoryTitle").textContent="TABLEAU DE BORD";$("categoryDescription").textContent="Choisis une catégorie dans le menu.";const host=$("categoryBody");host.replaceChildren(node("p","muted","Bienvenue dans ton espace administrateur. Les catégories autorisées pour ton compte sont affichées ci-dessus."));$("categoryPanel").classList.remove("hidden");$("categories").classList.remove("hidden")});
+const originalOpenCategory=openCategory;
+openCategory=function(id){$("categoryPanel").classList.remove("hidden");$("categories").classList.remove("hidden");originalOpenCategory(id)};
+(async()=>{try{await checkSession()}catch(e){$("loginError").textContent=e.message}})();
+</script></body></html>
