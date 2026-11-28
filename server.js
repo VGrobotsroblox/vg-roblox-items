@@ -105,7 +105,7 @@ app.get("/api/items", async (_req, res) => {
   if (cache.updatedAt && now - cache.updatedAt < CACHE_TTL) return res.json({ ...cache, items: getPublicCatalogItems(), error: null });
   lastAttempt = now;
   try { await refreshItemsSingleFlight(); res.json({ ...cache, items: getPublicCatalogItems(), error: null, retryInSeconds: 0 }); }
-  catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
+  catch (error) { lastError = error.message || "Catalogue momentanément indisponible."; console.error(lastError); res.json({ ...cache, items: getPublicCatalogItems(), error: lastError, retryInSeconds: ERROR_COOLDOWN / 1000 }); }
 });
 
 
