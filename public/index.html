@@ -8,7 +8,7 @@ header{text-align:center;padding:32px 16px 24px;border-bottom:1px solid var(--li
 h1{font-size:clamp(28px,5vw,44px);margin:10px 0}.sub{color:var(--muted);font-size:14px}
 main{max-width:1120px;margin:auto;padding:22px 16px 48px}.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 #status{color:var(--muted);font-size:13px}button{border:1px solid #45658f;background:#1d385d;color:white;padding:12px 18px;border-radius:12px;font-weight:bold;cursor:pointer}
-.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}section{background:linear-gradient(180deg,#17263e,#101a2d);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:240px}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}section{background:linear-gradient(180deg,#17263e,#101a2d);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:240px}
 h2{font-size:19px;letter-spacing:1px;margin:0;padding:19px;border-bottom:1px solid var(--line)}.paid{color:var(--gold)}.free{color:var(--green)}.count{float:right;color:#b8c5d8;font-size:13px;font-weight:normal}
 .items{padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.item{background:#0d1728;border:1px solid var(--line);border-radius:13px;overflow:hidden}
 .item img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#1b2b43}.info{padding:10px}.name{font-size:14px;font-weight:bold;min-height:36px;line-height:1.3}
@@ -17,39 +17,32 @@ a{display:block;color:#b8d7ff;font-size:12px;margin-top:10px;text-decoration:non
 .note{font-size:12px;color:#8999b0;line-height:1.6;margin-top:22px}
 @media(max-width:900px){.columns{grid-template-columns:1fr 1fr}}@media(max-width:620px){.columns{grid-template-columns:1fr}}
 </style></head><body>
-<header><div class="eyebrow">VG ROBLOX</div><h1>VG ROBLOX ITEMS</h1><div class="sub">Objets Roblox officiels, gratuits et trouvailles communautaires</div></header>
+<header><div class="eyebrow">VG ROBLOX</div><h1>VG ROBLOX ITEMS</h1><div class="sub">Objets créés par Roblox avec badge vérifié</div></header>
 <main><div class="bar"><div id="status">Chargement du catalogue…</div><button id="refresh">↻ Actualiser</button></div>
 <div class="columns"><section><h2 class="paid">PAYANTS <span class="count" id="paidCount">—</span></h2><div class="items" id="paid"><div class="empty">Chargement…</div></div></section>
 <section><h2 class="free">GRATUITS ROBLOX <span class="count" id="freeCount">—</span></h2><div class="items" id="free"><div class="empty">Chargement…</div></div></section>
-<section><h2 style="color:#9fc8ff">ÉVÉNEMENTS &amp; COMMUNAUTÉ <span class="count" id="communityCount">—</span></h2><div class="items" id="community"><div class="empty">Chargement…</div></div></div></section></div>
-<p class="note">La section « Événements &amp; communauté » recherche les objets gratuits de tous les créateurs : elle peut donc faire remonter des récompenses d’événements. Roblox ne fournit pas de filtre fiable pour reconnaître automatiquement chaque récompense d’événement ; cette section n’est donc pas une liste garantie et exhaustive des événements. Les résultats sont limités aux objets renvoyés par le catalogue Roblox. Actualisation automatique toutes les 10 minutes lorsque la page reste ouverte.</p></main>
+</div>
+<p class="note">Seuls les objets dont le créateur est le compte officiel Roblox (identifiant 1) avec le badge vérifié sont affichés.</p></main>
 <script>
 const $=id=>document.getElementById(id);
 function makeCard(x){const a=document.createElement("article");a.className="item";const img=document.createElement("img");img.loading="lazy";img.alt=x.name;img.src=x.image;img.onerror=()=>img.style.display="none";const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=x.name;const p=document.createElement("div");p.className="price"+(x.free?" freeprice":"");p.textContent=x.free?"GRATUIT":x.price==null?"Prix non indiqué":x.price+" Robux";info.append(n,p);if(x.deadline){const d=new Date(x.deadline);if(!isNaN(d)){const days=Math.ceil((d-Date.now())/86400000);const t=document.createElement("div");t.className="deadline";t.textContent=days>=0?days+" jour(s) avant la fin annoncée":"Fin de vente dépassée";info.append(t)}}const link=document.createElement("a");link.href=x.url;link.target="_blank";link.rel="noopener";link.textContent="Voir sur Roblox ↗";info.append(link);a.append(img,info);return a}
-function makeCommunityCard(x){const a=document.createElement("article");a.className="item";const img=document.createElement("img");img.loading="lazy";img.alt=x.name;img.src=x.image;img.onerror=()=>img.style.display="none";const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=x.name;const where=document.createElement("div");where.className="deadline";where.textContent="Où l’obtenir : catalogue Roblox";const link=document.createElement("a");link.href=x.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Voir l’objet sur Roblox";info.append(n,where,link);a.append(img,info);return a}
-const STORAGE_KEY="vgRobloxItemsLastGood";
+const STORAGE_KEY="vgRobloxItemsVerifiedOnlyV2";
 function readSaved(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")}catch(_){return null}}
 function renderData(data,stale=false){
  const items=Array.isArray(data.items)?data.items:[];
  const paid=items.filter(x=>!x.free),free=items.filter(x=>x.free);
- const community=Array.isArray(data.communityFreeItems)?data.communityFreeItems:[];
  for(const [id,list] of [["paid",paid],["free",free]]){
   $(id).replaceChildren();
-  if(!list.length){const e=document.createElement("div");e.className="empty";e.textContent=stale?"Aucun résultat enregistré pour cette rubrique.":"Aucun objet dans les dernières données reçues.";$(id).append(e)}
+  if(!list.length){const e=document.createElement("div");e.className="empty";e.textContent=stale?"Aucun résultat enregistré pour cette rubrique.":"Aucun objet officiel reçu pour cette rubrique.";$(id).append(e)}
   else list.forEach(x=>$(id).append(makeCard(x)));
  }
- $("community").replaceChildren();
- if(community.length){community.forEach(x=>$("community").append(makeCommunityCard(x)))}
- else{const e=document.createElement("div");e.className="empty";e.textContent=stale?"Aucun objet enregistré pour cette rubrique.":"Aucun objet communautaire disponible pour le moment.";$("community").append(e)}
- $("paidCount").textContent=paid.length;$("freeCount").textContent=free.length;$("communityCount").textContent=community.length;
+ $("paidCount").textContent=paid.length;
+ $("freeCount").textContent=free.length;
 }
 function mergeAndSave(incoming,previous){
- const result={items:Array.isArray(incoming.items)?incoming.items:[],communityFreeItems:Array.isArray(incoming.communityFreeItems)?incoming.communityFreeItems:[],updatedAt:incoming.updatedAt||0};
- if(incoming.error&&previous){
-  for(const key of ["items","communityFreeItems"])if(!result[key].length&&Array.isArray(previous[key]))result[key]=previous[key];
- }
- const hasData=result.items.length||result.communityFreeItems.length;
- if(hasData||!incoming.error){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(result))}catch(_){}}
+ const result={items:Array.isArray(incoming.items)?incoming.items:[],updatedAt:incoming.updatedAt||0};
+ if(incoming.error&&previous&&!result.items.length&&Array.isArray(previous.items))result.items=previous.items;
+ if(result.items.length||!incoming.error){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(result))}catch(_){}}
  return result;
 }
 async function load(){
@@ -63,10 +56,10 @@ async function load(){
   const data=await r.json();
   const previous=readSaved();
   const merged=mergeAndSave(data,previous);
-  const hasFresh=(Array.isArray(data.items)&&data.items.length)||(Array.isArray(data.communityFreeItems)&&data.communityFreeItems.length);
+  const hasFresh=Array.isArray(data.items)&&data.items.length;
   if(hasFresh||!data.error)renderData(merged,!!data.error);
   if(data.error)$("status").textContent="Erreur temporaire : "+data.error+" · Les derniers résultats disponibles sont conservés.";
-  else $("status").textContent="Catalogue actualisé · "+merged.items.length+" objets officiels · "+merged.communityFreeItems.length+" objets communautaires · "+(merged.updatedAt?new Date(merged.updatedAt).toLocaleTimeString("fr-FR"):"données reçues");
+  else $("status").textContent="Catalogue actualisé · "+merged.items.length+" objets officiels · "+(merged.updatedAt?new Date(merged.updatedAt).toLocaleTimeString("fr-FR"):"données reçues");
  }catch(e){
   const previous=readSaved();
   if(previous){renderData(previous,true);$("status").textContent="Actualisation impossible : "+e.message+" Les derniers résultats affichés sont conservés."}
