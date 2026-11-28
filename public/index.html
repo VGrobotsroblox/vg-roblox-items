@@ -25,7 +25,7 @@ a{display:block;color:#b8d7ff;font-size:12px;margin-top:10px;text-decoration:non
 <section><h2 style="color:#9fc8ff">ÉVÉNEMENTS ROBLOX <span class="count" id="eventCount">0</span></h2><div class="event-list" id="events"><div class="empty">Recherche des récompenses…</div></div></section>
 <section><h2 style="color:#ff9acb">MIGNONS <span class="count" id="cuteCount">0</span></h2><div class="items" id="cute"><div class="empty">Recherche des objets mignons…</div></div></section>
 </div>
-<p class="note">Seuls les objets dont le créateur est le compte officiel Roblox (identifiant 1) avec le badge vérifié sont affichés.</p></main>
+<p class="note">Les catégories officielles présentent les objets Roblox vérifiés. MIGNONS rassemble 20 accessoires animaux de créateurs UGC ; le nom du créateur et le prix sont à consulter sur chaque fiche Roblox.</p></main>
 <script>
 const $=id=>document.getElementById(id);
 const OWNED_KEY="vgRobloxOwnedItemsV1";
@@ -136,7 +136,7 @@ async function loadCuteItems(){
    const card=makeCard(item,index);
    const creator=document.createElement("div");
    creator.className="deadline";
-   creator.textContent="Créateur : "+(item.creator||"Non indiqué");
+   creator.textContent=item.creator?"Créateur : "+item.creator:"Créateur : consulter la fiche Roblox";
    const info=card.querySelector(".info");
    const name=info.querySelector(".name");
    name.insertAdjacentElement("afterend",creator);
