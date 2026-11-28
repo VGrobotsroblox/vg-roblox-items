@@ -51,7 +51,7 @@ function renderEventManager(host){
   if(currentAction==="Retirer"){
    const info=node("p","muted","La suppression retire cet événement de la liste en mémoire du serveur.");
    const remove=node("button","danger","Confirmer la suppression");
-   remove.addEventListener("click",async()=>{remove.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(selected.id),{method:"DELETE"});await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
+   remove.addEventListener("click",async()=>{remove.disabled=true;try{await api("/api/admin/events/"+encodeURIComponent(selected.id),{method:"DELETE"});currentAction="Liste";await renderCategory()}catch(e){error(e.message);remove.disabled=false}});
    panel.append(info,remove);host.append(panel);return;
   }
   const fields=[
@@ -63,7 +63,7 @@ function renderEventManager(host){
   function fill(item){if(!item)return;fields.forEach(([key])=>{inputs[key].value=item[key]||""})}
   if(currentAction==="Modifier")fill(selected);
   const save=node("button","success",currentAction==="Ajouter"?"Ajouter l'événement":"Enregistrer les modifications");save.type="submit";form.append(save);
-  form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());try{await api(currentAction==="Ajouter"?"/api/admin/events":"/api/admin/events/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});await renderCategory()}catch(err){error(err.message);save.disabled=false}});
+  form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const payload={};fields.forEach(([key])=>payload[key]=inputs[key].value.trim());try{await api(currentAction==="Ajouter"?"/api/admin/events":"/api/admin/events/"+encodeURIComponent(selected.id),{method:currentAction==="Ajouter"?"POST":"PUT",body:JSON.stringify(payload)});currentAction="Liste";await renderCategory()}catch(err){error(err.message);save.disabled=false}});
   panel.append(form);host.append(panel);
  }).catch(e=>error(e.message));
 }
