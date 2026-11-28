@@ -152,6 +152,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       if (!item.place) missing.push("lieu d’obtention manquant");
       if (!item.url) missing.push("lien manquant");
       if (!item.endDate || Number.isNaN(Date.parse(item.endDate))) missing.push("date de fin absente ou invalide");
+      else if (Date.parse(item.endDate + "T23:59:59Z") < Date.now()) missing.push("date de fin dépassée : vérifier si la récompense est encore disponible");
       if (!item.verified) missing.push("vérification humaine non confirmée");
       return { id: item.id, name: item.name, ok: missing.length === 0, findings: missing };
     });
