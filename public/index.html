@@ -65,7 +65,8 @@ async function loadEvents(){
  try{const response=await fetch("/api/events",{cache:"no-store"});if(!response.ok)throw new Error();const data=await response.json();renderEvents(data.events||[])}
  catch(_){$("events").textContent="Impossible de charger les récompenses pour le moment."}
 }
-\nconst STORAGE_KEY="vgRobloxItemsVerifiedOnlyV2";
+
+const STORAGE_KEY="vgRobloxItemsVerifiedOnlyV2";
 function readSaved(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")}catch(_){return null}}
 function renderData(data,stale=false){
  const items=Array.isArray(data.items)?data.items:[];
