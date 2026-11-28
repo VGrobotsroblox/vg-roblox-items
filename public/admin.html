@@ -118,6 +118,7 @@ async function renderManagedRecords(host,kind){
  panel.append(form);host.append(panel);
 }
 async function renderCategory(){error("");const host=$("categoryBody");host.replaceChildren();const c=categories.find(x=>x.id===currentCategory);if(!c)return;$("categoryTitle").textContent=c.name;$("categoryDescription").textContent=c.description;
+ host.append(node("div","muted","Attention : les ajouts, modifications, notes, masquages et tâches sont actuellement conservés en mémoire. Ils peuvent être réinitialisés lors d’un redémarrage du serveur."));
  if(c.id==="site"){if(currentRole!=="creator"){openCategory("free");return}renderSiteTools(host);return}
  if(c.id==="events"){actionBar(host);if(currentAction!=="Liste"){renderEventManager(host);return}}
  if(c.id==="games"||c.id==="codes"){await renderManagedRecords(host,c.id);return}
