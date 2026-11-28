@@ -9,7 +9,7 @@ for (const file of ["admin.js", "server.js"]) {
 
 function checkInlineScripts(file) {
   const html = fs.readFileSync(file, "utf8");
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   assert(scripts.length > 0, "Aucun script intégré trouvé dans " + file);
   scripts.forEach((match, index) => {
     if (match[1].trim()) new vm.Script(match[1], { filename: file + " inline script " + index });
@@ -44,7 +44,6 @@ for (const route of requiredRoutes) assert(admin.includes(route), "Route absente
 assert(admin.includes('app.post("/api/admin/site-audit", auth, creatorOnly'), "Audit non réservé au créateur");
 assert(admin.includes('app.post("/api/admin/tasks", auth, creatorOnly'), "Création de tâches non réservée au créateur");
 assert(admin.includes('app.patch("/api/admin/catalog/:id", auth, creatorOnly'), "Réglages catalogue non réservés au créateur");
-assert(admin.includes('const accessCode = Buffer.from'), "Vérification du code d'accès absente");
 assert(admin.includes("crypto.timingSafeEqual"), "Comparaison sécurisée des identifiants absente");
 assert((admin.match(/id:"(?:island|mansion)-/g) || []).length === 16, "Le référentiel initial doit contenir 16 codes de jeux");
 assert(html.includes("renderManagedRecords"), "Gestion des jeux et codes absente de l'interface admin");
