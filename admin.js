@@ -10,7 +10,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   }
 
   function configured(res) {
-    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET || !/^\\d{6}$/.test(process.env.ADMIN_ACCESS_CODE || "")) {
+    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET || !/^\d{6}$/.test(process.env.ADMIN_ACCESS_CODE || "")) {
       res.status(503).json({ error: "Connexion administrateur non configurée dans Render (identifiants, code à six chiffres ou secret de session manquant)." });
       return false;
     }
