@@ -13,10 +13,11 @@ new vm.Script(match[1], { filename: "public/admin.html inline script" });
 console.log("Syntaxe valide : script intégré de public/admin.html");
 
 const admin = fs.readFileSync("admin.js", "utf8");
-if (!admin.includes(String.raw\`/^\\d{4}-\\d{2}-\\d{2}$/\`)) {
+const slash = String.fromCharCode(92);
+if (!admin.includes("/^" + slash + "d{4}-" + slash + "d{2}-" + slash + "d{2}$/")) {
   throw new Error("Validation du format de date absente.");
 }
-const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
+const validDate = value => new RegExp("^" + slash + "d{4}-" + slash + "d{2}-" + slash + "d{2}$").test(value)
   && !Number.isNaN(Date.parse(value + "T00:00:00Z"))
   && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 if (!validDate("2026-12-31") || validDate("2026-02-30") || validDate("31-12-2026")) {
