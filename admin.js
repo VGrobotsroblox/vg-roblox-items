@@ -127,16 +127,17 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (typeof getCatalogStatus !== "function") return res.status(503).json({ error: "Statut du catalogue indisponible." });
     res.json(getCatalogStatus());
   });
-  app.get("/api/admin/catalog", auth, (_req, res) => {
+  app.get("/api/admin/catalog", auth, (req, res) => {
     if (typeof getCatalogItems !== "function") return res.status(503).json({ error: "Liste du catalogue indisponible." });
     const items = getCatalogItems();
+    const isCreator = getSession(req)?.role === "creator";
     res.json({
       updatedAt: getCatalogStatus?.().updatedAt || null,
       error: getCatalogStatus?.().error || null,
       items: Array.isArray(items) ? items.map(item => ({
         ...item,
-        adminHidden: catalogOverrides.get(String(item.id))?.hidden === true,
-        adminNote: catalogOverrides.get(String(item.id))?.note || ""
+        adminHidden: isCreator && catalogOverrides.get(String(item.id))?.hidden === true,
+        adminNote: isCreator ? (catalogOverrides.get(String(item.id))?.note || "") : ""
       })) : []
     });
   });
