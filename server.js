@@ -75,12 +75,16 @@ const eventRewards = [
 const eventReports = [];
 app.get("/api/events", (_req, res) => res.json({ events:eventRewards, reports:eventReports.length }));
 app.post("/api/reports", express.json({ limit:"4kb" }), (req, res) => {
-  const { eventId, reason } = req.body || {};
-  const event = eventRewards.find(x => x.id === eventId);
-  if (!event) return res.status(404).json({ error:"Objet introuvable." });
+  const { eventId, reportId, objectName, source, reason } = req.body || {};
+  const event = eventId ? eventRewards.find(x => x.id === eventId) : null;
+  const id = event ? event.id : String(reportId || "");
+  const name = event ? event.name : String(objectName || "");
+  const origin = event ? "Événement" : String(source || "Objet");
+  if (!id || id.length > 120 || !name.trim() || name.length > 160) return res.status(400).json({ error:"Objet invalide." });
+  if (eventId && !event) return res.status(404).json({ error:"Événement introuvable." });
   const allowed = ["Objet introuvable","Mauvais lieu d’obtention","Récompense déjà indisponible","Information incorrecte","Autre"];
   if (!allowed.includes(reason)) return res.status(400).json({ error:"Motif de signalement invalide." });
-  const report = { eventId, eventName:event.name, reason, createdAt:new Date().toISOString() };
+  const report = { reportId:id, eventId:event ? event.id : null, eventName:name, source:origin, reason, createdAt:new Date().toISOString() };
   eventReports.push(report);
   console.log("[SIGNALEMENT OBJET]", JSON.stringify(report));
   res.status(201).json({ ok:true, status:"Signalé — vérification nécessaire" });
