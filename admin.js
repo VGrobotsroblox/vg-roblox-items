@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 
-module.exports = function registerAdmin(app, eventRewards, eventReports) {
+module.exports = function registerAdmin(app, eventRewards, eventReports, options = {}) {
+  const refreshCatalog = options.refreshCatalog;
+  const getCatalogStatus = options.getCatalogStatus;
   // Données temporaires en mémoire : aucune base de données ni aucun service payant.
   const reports = eventReports;
   for (const item of eventRewards) {
@@ -8,8 +10,8 @@ module.exports = function registerAdmin(app, eventRewards, eventReports) {
   }
 
   function configured(res) {
-    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET) {
-      res.status(503).json({ error: "Connexion administrateur non configurée dans Render." });
+    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET || !/^\\d{6}$/.test(process.env.ADMIN_ACCESS_CODE || "")) {
+      res.status(503).json({ error: "Connexion administrateur non configurée dans Render (identifiants, code à six chiffres ou secret de session manquant)." });
       return false;
     }
     if (process.env.ADMIN_PASSWORD.length < 12 || process.env.SESSION_SECRET.length < 32) {
@@ -58,11 +60,14 @@ module.exports = function registerAdmin(app, eventRewards, eventReports) {
     const password = Buffer.from(String(req.body?.password || ""));
     const expected = Buffer.from(process.env.ADMIN_PASSWORD);
     const validPassword = password.length === expected.length && crypto.timingSafeEqual(password, expected);
-    if (username !== process.env.ADMIN_USERNAME || !validPassword) {
+    const accessCode = Buffer.from(String(req.body?.accessCode || ""));
+    const expectedCode = Buffer.from(process.env.ADMIN_ACCESS_CODE);
+    const validCode = accessCode.length === expectedCode.length && crypto.timingSafeEqual(accessCode, expectedCode);
+    if (username !== process.env.ADMIN_USERNAME || !validPassword || !validCode) {
       attempt.count++;
       if (attempt.count >= 5) { attempt.count = 0; attempt.until = now + 10 * 60 * 1000; }
       attempts.set(ip, attempt);
-      return res.status(401).json({ error: "Identifiant ou mot de passe incorrect." });
+      return res.status(401).json({ error: "Identifiants ou code incorrects." });
     }
     attempts.delete(ip);
     res.cookie("vg_admin_session", makeToken(username), {
@@ -95,6 +100,20 @@ module.exports = function registerAdmin(app, eventRewards, eventReports) {
     });
     console.log("[SIGNALEMENT OBJET]", item.name, reason);
     res.status(201).json({ ok: true, status: "Signalé — vérification nécessaire" });
+  });
+
+  app.get("/api/admin/catalog-status", auth, (_req, res) => {
+    if (typeof getCatalogStatus !== "function") return res.status(503).json({ error: "Statut du catalogue indisponible." });
+    res.json(getCatalogStatus());
+  });
+  app.post("/api/admin/refresh", auth, async (_req, res) => {
+    if (typeof refreshCatalog !== "function") return res.status(503).json({ error: "Actualisation administrateur indisponible." });
+    try {
+      const result = await refreshCatalog();
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      res.status(error.status || 502).json({ error: error.message || "Impossible d’actualiser le catalogue." });
+    }
   });
 
   app.get("/api/admin/dashboard", auth, (_req, res) => {
