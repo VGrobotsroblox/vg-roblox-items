@@ -9,12 +9,19 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (typeof item.verified !== "boolean") item.verified = false;
   }
 
+  function getAdminAccounts() {
+    return [
+      { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD, code: process.env.ADMIN_ACCESS_CODE },
+      { username: process.env.ADMIN2_USERNAME, password: process.env.ADMIN2_PASSWORD, code: process.env.ADMIN2_ACCESS_CODE }
+    ].filter(account => account.username && account.password && /^\\d{6}$/.test(account.code || ""));
+  }
   function configured(res) {
-    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET || !/^\d{6}$/.test(process.env.ADMIN_ACCESS_CODE || "")) {
+    const accounts = getAdminAccounts();
+    if (!accounts.length || !process.env.SESSION_SECRET) {
       res.status(503).json({ error: "Connexion administrateur non configurée dans Render (identifiants, code à six chiffres ou secret de session manquant)." });
       return false;
     }
-    if (process.env.ADMIN_PASSWORD.length < 12 || process.env.SESSION_SECRET.length < 32) {
+    if (accounts.some(account => account.password.length < 12) || process.env.SESSION_SECRET.length < 32) {
       res.status(503).json({ error: "Configuration de sécurité incomplète." });
       return false;
     }
