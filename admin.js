@@ -127,21 +127,6 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
   });
 
   app.get("/api/events", (_req, res) => res.json({ events: eventRewards, reports: reports.length }));
-  app.post("/api/reports", (req, res) => {
-    const { eventId, reason } = req.body || {};
-    const allowed = ["Objet introuvable", "Mauvais lieu d’obtention", "Récompense déjà indisponible", "Information incorrecte", "Autre"];
-    const item = eventRewards.find(entry => entry.id === eventId);
-    if (!item) return res.status(404).json({ error: "Objet introuvable." });
-    if (!allowed.includes(reason)) return res.status(400).json({ error: "Motif de signalement invalide." });
-    reports.push({
-      id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
-      eventId, eventName: item.name, reason,
-      createdAt: new Date().toISOString(), status: "pending"
-    });
-    console.log("[SIGNALEMENT OBJET]", item.name, reason);
-    res.status(201).json({ ok: true, status: "Signalé — vérification nécessaire" });
-  });
-
   app.get("/api/admin/catalog-status", auth, (_req, res) => {
     if (typeof getCatalogStatus !== "function") return res.status(503).json({ error: "Statut du catalogue indisponible." });
     res.json(getCatalogStatus());
