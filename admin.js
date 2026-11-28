@@ -39,7 +39,7 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return false;
     try {
       const data = JSON.parse(Buffer.from(parts[0], "base64url").toString());
-      return data.u === process.env.ADMIN_USERNAME && data.e > Date.now();
+      return getAdminAccounts().some(account => account.username === data.u) && data.e > Date.now();
     } catch (_) { return false; }
   }
   function auth(req, res, next) {
@@ -58,12 +58,15 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
     if (attempt.until > now) return res.status(429).json({ error: "Trop de tentatives. Réessaie dans quelques minutes." });
     const username = String(req.body?.username || "");
     const password = Buffer.from(String(req.body?.password || ""));
-    const expected = Buffer.from(process.env.ADMIN_PASSWORD);
-    const validPassword = password.length === expected.length && crypto.timingSafeEqual(password, expected);
     const accessCode = Buffer.from(String(req.body?.accessCode || ""));
-    const expectedCode = Buffer.from(process.env.ADMIN_ACCESS_CODE);
-    const validCode = accessCode.length === expectedCode.length && crypto.timingSafeEqual(accessCode, expectedCode);
-    if (username !== process.env.ADMIN_USERNAME || !validPassword || !validCode) {
+    const account = getAdminAccounts().find(candidate => {
+      const expectedPassword = Buffer.from(candidate.password);
+      const expectedCode = Buffer.from(candidate.code);
+      const validPassword = password.length === expectedPassword.length && crypto.timingSafeEqual(password, expectedPassword);
+      const validCode = accessCode.length === expectedCode.length && crypto.timingSafeEqual(accessCode, expectedCode);
+      return candidate.username === username && validPassword && validCode;
+    });
+    if (!account) {
       attempt.count++;
       if (attempt.count >= 5) { attempt.count = 0; attempt.until = now + 10 * 60 * 1000; }
       attempts.set(ip, attempt);
