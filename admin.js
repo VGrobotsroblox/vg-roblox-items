@@ -219,6 +219,43 @@ module.exports = function registerAdmin(app, eventRewards, eventReports, options
       reports: reports.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     });
   });
+  function validateEventInput(body) {
+    const event = String(body?.event || "").trim();
+    const name = String(body?.name || "").trim();
+    const place = String(body?.place || "").trim();
+    const endDate = String(body?.endDate || "").trim();
+    const rawUrl = String(body?.url || "").trim();
+    if (!event || !name || !place || !endDate || !rawUrl) return { error: "Tous les champs sont obligatoires." };
+    if (event.length > 100 || name.length > 120 || place.length > 500) return { error: "Un champ dépasse la longueur autorisée." };
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || Number.isNaN(Date.parse(endDate + "T00:00:00Z"))) return { error: "La date doit être au format AAAA-MM-JJ." };
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch (_) { return { error: "Lien invalide." }; }
+    if (parsed.protocol !== "https:" || !["roblox.com", "www.roblox.com"].includes(parsed.hostname)) return { error: "Le lien doit être une adresse officielle https://www.roblox.com." };
+    return { value: { event, name, place, endDate, url: parsed.toString() } };
+  }
+
+  app.post("/api/admin/events", auth, (req, res) => {
+    const checked = validateEventInput(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    const item = { id: crypto.randomUUID(), ...checked.value, status: "À vérifier", verified: false };
+    eventRewards.push(item);
+    res.status(201).json({ ok: true, item });
+  });
+  app.put("/api/admin/events/:id", auth, (req, res) => {
+    const item = eventRewards.find(entry => entry.id === req.params.id);
+    if (!item) return res.status(404).json({ error: "Événement introuvable." });
+    const checked = validateEventInput(req.body);
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    Object.assign(item, checked.value, { verified: false, status: "À vérifier" });
+    res.json({ ok: true, item });
+  });
+  app.delete("/api/admin/events/:id", auth, (req, res) => {
+    const index = eventRewards.findIndex(entry => entry.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: "Événement introuvable." });
+    const [removed] = eventRewards.splice(index, 1);
+    res.json({ ok: true, id: removed.id });
+  });
+
   app.patch("/api/admin/events/:id", auth, (req, res) => {
     if (typeof req.body?.verified !== "boolean") return res.status(400).json({ error: "Valeur invalide." });
     const item = eventRewards.find(entry => entry.id === req.params.id);
