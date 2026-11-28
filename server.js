@@ -94,6 +94,6 @@ const eventRewards = [
   { id:"great-build-sapphire-brick-circlet", event:"The Great Build", name:"Sapphire Brick Circlet", place:"Récupérer l’objet lancé dans le hub par un administrateur Roblox participant.", status:"À vérifier", endDate:"2026-11-30", url:"https://www.roblox.com/games/98487757108234/The-Great-Build" }
 ];
 const eventReports = [];
-require("./admin")(app, eventRewards, eventReports, { refreshCatalog: refreshItemsManually, getCatalogStatus });
+require("./admin")(app, eventRewards, eventReports, { refreshCatalog: refreshItemsManually, getCatalogStatus, getCatalogItems: () => cache.items });
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(PORT, () => console.log("VG ROBLOX ITEMS sur le port " + PORT));
